@@ -9,6 +9,7 @@ create table obras (
     titulo text not null,
     titulos_alternativos text[],
     autor text,
+    artistas text, -- texto livre, nomes separados por vírgula (migration 0017)
     capa_url text,
     capitulo_atual numeric,
     status_leitura text, -- 'To read' | 'Reading' | 'Finished' | 'Paused' | 'Dropped' | 'Re-read'
@@ -22,6 +23,13 @@ create table obras (
     observacoes text,
     obra_vinculada_id uuid references obras(id) on delete set null, -- manga<->novel da mesma história (mútuo)
     novelupdates_url text, -- link canônico da página no Novel Updates (NULL = não vinculada); espelhado entre vinculadas
+    anilist_url text, -- links de catálogo (migration 0017); espelhados entre vinculadas
+    myanimelist_url text,
+    mangaupdates_url text,
+    mangadex_url text,
+    mangabaka_url text,
+    classificacao text check (classificacao in ('R-15', 'R-18')), -- classificação indicativa (migration 0010)
+    status_publicacao_manual boolean not null default false, -- status de publicação definido à mão (migration 0016)
     pdf boolean not null default false, -- a obra tem PDF? independente por obra (não espelhado)
     favorito boolean not null default false, -- marcada como favorita, independente por obra (não espelhado)
     nostalgic boolean not null default false, -- mangá antigo e nostálgico, independente por obra (não espelhado)

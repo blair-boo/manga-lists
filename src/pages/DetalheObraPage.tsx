@@ -45,6 +45,9 @@ import { FavoritoBotao } from '../components/FavoritoBotao';
 import { NostalgicBotao } from '../components/NostalgicBotao';
 import { useToast } from '../components/Toast';
 import { useDialogos } from '../components/Dialogo';
+import { AvisoDivergenciaVinculos } from '../components/AvisoDivergenciaVinculos';
+import { ConflitosVinculoModal } from '../components/ConflitosVinculoModal';
+import { analisarPar, type AnaliseVinculo, type Escolhas } from '../lib/conflitosVinculo';
 import { ModalBase } from '../components/ModalBase';
 import {
   IconeEmbaralhar,
@@ -69,7 +72,8 @@ import { dominioDeUrl } from '../lib/scraperConfig';
 import { urlNormalizada } from '../lib/site';
 import { salvarCamposObra } from '../lib/salvarObra';
 import { adicionarFonteNaObra } from '../lib/adicionarFonte';
-import type { Classificacao, FamiliaTipo, Fonte, Obra, StatusAprovacao } from '../types';
+import type { Classificacao, FamiliaTipo, Fonte, Obra, StatusAprovacao, Tipo } from '../types';
+import { mensagemDeErro } from '../lib/erros';
 
 const TIPO_FONTE_OPCOES: { valor: FamiliaTipo; rotulo: string }[] = [
   { valor: 'manga', rotulo: 'Manga' },
@@ -285,6 +289,10 @@ export function DetalheObraPage() {
     [obra?.obra_vinculada_id]
   );
   const sitesAtivos = useSitesAtivos();
+  // Vínculo com divergência: abre o modal de resolução antes de vincular.
+  const [vinculoPendente, setVinculoPendente] = useState<{ outra: Obra; analise: AnaliseVinculo } | null>(null);
+  // Categoria da contraparte quando esta obra é Novel (Manga, Manhwa ou Manhua).
+  const [tipoContraparte, setTipoContraparte] = useState<Tipo>('Manga');
   // Long-press pra desvincular (mesmo padrão dos ícones de fonte/catálogo).
   // handleDesvincular é function declaration (hoisted) — pode ser referenciada
   // aqui mesmo sendo definida mais abaixo no corpo do componente.
@@ -471,19 +479,38 @@ export function DetalheObraPage() {
     setNovaFonteUrl('');
   }
 
+  async function concluirVinculo(outraId: string, escolhas: Escolhas = {}) {
+    if (!id) return;
+    try {
+      await vincularObras(id, outraId, escolhas);
+      setVinculoEscolhidoId('');
+      setMostrarCaixaVinculo(false);
+      setVinculoPendente(null);
+      mostrarToast('Works linked ✓');
+    } catch (err) {
+      mostrarToast(mensagemDeErro(err), 'erro');
+    }
+  }
+
   async function handleVincular() {
-    if (!id || !vinculoEscolhidoId) return;
-    await vincularObras(id, vinculoEscolhidoId);
-    setVinculoEscolhidoId('');
-    setMostrarCaixaVinculo(false);
-    mostrarToast('Works linked ✓');
+    if (!id || !vinculoEscolhidoId || !obra) return;
+    const outra = await db.obras.get(vinculoEscolhidoId);
+    if (!outra) return;
+    const analise = analisarPar(obra, outra);
+    // Sem nada a preencher nem a conflitar, vincula direto; senão mostra o
+    // que vai acontecer antes de confirmar.
+    if (analise.preenchimentos.length === 0 && analise.conflitos.length === 0) {
+      await concluirVinculo(outra.id);
+      return;
+    }
+    setVinculoPendente({ outra, analise });
   }
 
   async function handleDesvincular() {
     if (!id) return;
     const ok = await confirmar({
       titulo: 'Unlink works',
-      mensagem: `Unlink from "${obraVinculada?.titulo}"? Title, alternative title, genres and tags stop syncing between the two.`,
+      mensagem: `Unlink from "${obraVinculada?.titulo}"? Shared fields (title, genres, tags, author and links) stop syncing between the two.`,
       confirmarRotulo: 'Unlink',
     });
     if (!ok) return;
@@ -493,7 +520,7 @@ export function DetalheObraPage() {
 
   // Cria a contraparte direto, sem pedir título — o título nasce espelhado da
   // obra de origem (C2), e daí em diante o espelhamento contínuo mantém os dois.
-  async function handleCriarVinculada(tipoNovo: FamiliaTipo) {
+  async function handleCriarVinculada(tipoNovo: Tipo) {
     if (!obra) return;
     const nova = await criarContraparteVinculada(obra, tipoNovo);
     setMostrarCaixaVinculo(false);
@@ -520,7 +547,17 @@ export function DetalheObraPage() {
       perigoso: true,
     });
     if (!ok) return;
-    await deleteObra(id);
+    // Obra vinculada: pergunta se apaga as duas ou só esta (a outra perde o vínculo).
+    let excluirVinculada = false;
+    if (obraVinculada) {
+      excluirVinculada = await confirmar({
+        titulo: 'Delete linked work',
+        mensagem: `Also delete the linked work "${obraVinculada.titulo}"${obraVinculada.tipo ? ` (${obraVinculada.tipo})` : ''} and all its sources? If not, it is kept and just unlinked.`,
+        confirmarRotulo: 'Delete both',
+        perigoso: true,
+      });
+    }
+    await deleteObra(id, { excluirVinculada });
     navigate('/');
   }
 
@@ -606,6 +643,19 @@ export function DetalheObraPage() {
           </button>
         )}
       </div>
+
+      <AvisoDivergenciaVinculos obraId={obra.id} />
+      {vinculoPendente && (
+        <ConflitosVinculoModal
+          aberto
+          a={obra}
+          b={vinculoPendente.outra}
+          analise={vinculoPendente.analise}
+          rotuloAplicar="Link works"
+          onAplicar={(escolhas) => concluirVinculo(vinculoPendente.outra.id, escolhas)}
+          onFechar={() => setVinculoPendente(null)}
+        />
+      )}
 
       <div className="detalhe-obra-form">
         <div className="detalhe-obra-titulo-linha">
@@ -693,9 +743,22 @@ export function DetalheObraPage() {
                     </button>
                   </div>
                   <div className="vinculo-obra-caixa-acoes">
+                    {familiaDeTipo(draft.tipo) === 'novel' && (
+                      <select
+                        className="fonte-tipo-select"
+                        value={tipoContraparte}
+                        onChange={(e) => setTipoContraparte(e.target.value as Tipo)}
+                        aria-label="Type of the corresponding work"
+                        title="Type of the corresponding work"
+                      >
+                        <option value="Manga">Manga</option>
+                        <option value="Manhwa">Manhwa</option>
+                        <option value="Manhua">Manhua</option>
+                      </select>
+                    )}
                     <button
                       type="button"
-                      onClick={() => handleCriarVinculada(familiaDeTipo(draft.tipo) === 'novel' ? 'manga' : 'novel')}
+                      onClick={() => handleCriarVinculada(familiaDeTipo(draft.tipo) === 'novel' ? tipoContraparte : 'Novel')}
                     >
                       Create
                     </button>

@@ -3,6 +3,14 @@ import { newId } from '../lib/id';
 import { deriveSite } from '../lib/site';
 import { escolherDuplicata, type ObraDuplicada } from '../lib/duplicatas';
 import { sincronizarCatalogoDeObra } from '../lib/listas';
+import {
+  CAMPOS_ESPELHADOS,
+  CAMPOS_SO_PREENCHE_VAZIO,
+  analisarPar,
+  montarPatches,
+  valorVazio,
+  type Escolhas,
+} from '../lib/conflitosVinculo';
 import { syncNow } from '../sync/sync';
 import type {
   FamiliaTipo,
@@ -33,63 +41,76 @@ export async function createObra(input: NovaObra, dispararSync = true): Promise<
 }
 
 /**
- * Campos espelhados entre obras vinculadas (manga<->novel da mesma história).
- * novelupdates_url entra aqui (Handout 3, E6): o link do NU refere-se à história,
- * que é a mesma para as duas contrapartes. pdf NÃO entra — é independente por obra.
+ * Grava a mudança na obra (Dexie + fila de sync + catálogos), sem espelhar.
+ * Base comum de updateObra, do espelhamento e da resolução de divergências.
  */
-const CAMPOS_ESPELHADOS = [
-  'titulo',
-  'titulos_alternativos',
-  'generos',
-  'tags',
-  'novelupdates_url',
-  // Links de catálogo referem-se à história, que é a mesma nas duas
-  // contrapartes manga<->novel. Mesma justificativa do novelupdates_url.
-  'anilist_url',
-  'myanimelist_url',
-  'mangaupdates_url',
-  'mangadex_url',
-  'mangabaka_url',
-] as const;
-
-/** Replica os campos espelhados na obra vinculada, sem reentrar no espelhamento (evita recursão). */
-async function espelharCampos(obraId: string, changes: Partial<NovaObra>): Promise<void> {
-  const patch: Partial<NovaObra> = {};
-  for (const campo of CAMPOS_ESPELHADOS) {
-    if (campo in changes) (patch as Record<string, unknown>)[campo] = changes[campo];
-  }
-  if (Object.keys(patch).length === 0) return;
-
-  const now = new Date().toISOString();
-  await db.obras.update(obraId, { ...patch, atualizado_em: now });
-  const full = await db.obras.get(obraId);
-  if (!full) return;
-  await enqueueMutation({ entity: 'obras', op: 'update', recordId: obraId, payload: full });
-  triggerBackgroundSync();
-}
-
-export async function updateObra(id: string, changes: Partial<NovaObra>): Promise<void> {
+async function gravarObra(id: string, changes: Partial<NovaObra>): Promise<Obra | undefined> {
   const now = new Date().toISOString();
   await db.obras.update(id, { ...changes, atualizado_em: now });
   const full = await db.obras.get(id);
-  if (!full) return;
+  if (!full) return undefined;
   await enqueueMutation({ entity: 'obras', op: 'update', recordId: id, payload: full });
   triggerBackgroundSync();
   if ('generos' in changes) void sincronizarCatalogoDeObra('genero', changes.generos as string[] | null);
   if ('tags' in changes) void sincronizarCatalogoDeObra('tag', changes.tags as string[] | null);
+  return full;
+}
 
-  // Espelha os quatro campos (título, títulos alternativos, gêneros, tags) pra
-  // obra vinculada (manga<->novel da mesma história). espelharCampos grava direto
-  // no Dexie + enqueue, sem passar por updateObra, então não re-dispara o espelho.
+/**
+ * Replica os campos espelhados na obra vinculada, sem reentrar no espelhamento
+ * (evita recursão). Campos de CAMPOS_SO_PREENCHE_VAZIO (autor) só entram quando
+ * o destino está vazio e o valor novo não é vazio.
+ */
+async function espelharCampos(obraId: string, changes: Partial<NovaObra>): Promise<void> {
+  const destino = await db.obras.get(obraId);
+  if (!destino) return;
+  const patch: Partial<NovaObra> = {};
+  for (const campo of CAMPOS_ESPELHADOS) {
+    if (!(campo in changes)) continue;
+    if (CAMPOS_SO_PREENCHE_VAZIO.includes(campo)) {
+      if (!valorVazio(destino[campo]) || valorVazio(changes[campo])) continue;
+    }
+    (patch as Record<string, unknown>)[campo] = changes[campo];
+  }
+  if (Object.keys(patch).length === 0) return;
+  await gravarObra(obraId, patch);
+}
+
+export async function updateObra(id: string, changes: Partial<NovaObra>): Promise<void> {
+  const full = await gravarObra(id, changes);
+  if (!full) return;
+
+  // Espelha título, títulos alternativos, gêneros, tags, autor (só se vazio) e
+  // links pra obra vinculada (manga<->novel da mesma história). espelharCampos
+  // grava via gravarObra, sem passar por updateObra, então não re-dispara o espelho.
   if (full.obra_vinculada_id && CAMPOS_ESPELHADOS.some((campo) => campo in changes)) {
     await espelharCampos(full.obra_vinculada_id, changes);
   }
 }
 
-/** Vincula duas obras (manga<->novel da mesma história) — vínculo mútuo, Bloco B3. */
-export async function vincularObras(obraIdA: string, obraIdB: string): Promise<void> {
-  await updateObra(obraIdA, { obra_vinculada_id: obraIdB } as Partial<NovaObra>);
-  await updateObra(obraIdB, { obra_vinculada_id: obraIdA } as Partial<NovaObra>);
+/**
+ * Resolve as divergências de um par de obras: aplica os preenchimentos (campo
+ * vazio de um lado) e as escolhas da usuária para os conflitos. Conflito sem
+ * escolha fica como está. Não espelha de novo: os patches já são o estado final
+ * de cada lado.
+ */
+export async function resolverDivergencia(obraIdA: string, obraIdB: string, escolhas: Escolhas = {}): Promise<void> {
+  const [a, b] = await Promise.all([db.obras.get(obraIdA), db.obras.get(obraIdB)]);
+  if (!a || !b) return;
+  const { patchA, patchB } = montarPatches(analisarPar(a, b), escolhas);
+  if (Object.keys(patchA).length > 0) await gravarObra(obraIdA, patchA);
+  if (Object.keys(patchB).length > 0) await gravarObra(obraIdB, patchB);
+}
+
+/**
+ * Vincula duas obras (manga<->novel da mesma história), vínculo mútuo (Bloco B3),
+ * e já resolve as divergências: campos vazios são preenchidos e os conflitos
+ * seguem as `escolhas` (sem escolha, ficam para o aviso do topo).
+ */
+export async function vincularObras(obraIdA: string, obraIdB: string, escolhas: Escolhas = {}): Promise<void> {
+  await gravarObra(obraIdA, { obra_vinculada_id: obraIdB } as Partial<NovaObra>);
+  await gravarObra(obraIdB, { obra_vinculada_id: obraIdA } as Partial<NovaObra>);
+  await resolverDivergencia(obraIdA, obraIdB, escolhas);
 }
 
 export async function desvincularObra(obraId: string): Promise<void> {
@@ -111,17 +132,20 @@ export async function criarObraVinculada(obraOrigemId: string, dadosNovaObra: No
 
 /**
  * Cria a contraparte manga<->novel de `obraOrigem` já vinculada, com os campos
- * espelhados (título, títulos alternativos, gêneros, tags, links de catálogo)
+ * espelhados (título, títulos alternativos, gêneros, tags, autor, links de catálogo)
  * copiados da origem — o espelhamento contínuo (B1) mantém os dois em sincronia
  * daí em diante. Usada tanto pelo cadastro manual de contraparte (tela da obra)
  * quanto pela ação "Create" da fila de tipos divergentes.
  */
-export async function criarContraparteVinculada(obraOrigem: Obra, tipoNovo: FamiliaTipo): Promise<Obra> {
+export async function criarContraparteVinculada(obraOrigem: Obra, tipoNovo: FamiliaTipo | Tipo): Promise<Obra> {
+  // Família genérica (vinda do scraper) vira Novel ou Manga; um Tipo explícito
+  // (Manga, Manhwa, Manhua, Novel) é usado como veio.
+  const tipo: Tipo = tipoNovo === 'novel' ? 'Novel' : tipoNovo === 'manga' ? 'Manga' : tipoNovo;
   return criarObraVinculada(obraOrigem.id, {
-    tipo: (tipoNovo === 'novel' ? 'Novel' : 'Manga') as Tipo,
+    tipo,
     titulo: obraOrigem.titulo,
     titulos_alternativos: obraOrigem.titulos_alternativos,
-    autor: null,
+    autor: obraOrigem.autor,
     artistas: null,
     capa_url: null,
     capitulo_atual: null,
@@ -149,7 +173,7 @@ export async function criarContraparteVinculada(obraOrigem: Obra, tipoNovo: Fami
   });
 }
 
-export async function deleteObra(id: string): Promise<void> {
+async function apagarObraLocalERemoto(id: string): Promise<void> {
   await db.obras.delete(id);
   await db.fontes.where('obra_id').equals(id).delete();
   // As linhas do Reader caem por cascade no Postgres; aqui a limpeza local é
@@ -162,6 +186,24 @@ export async function deleteObra(id: string): Promise<void> {
     await db.reader_fontes.where('reader_obra_id').anyOf(readerObras).delete();
   }
   await enqueueMutation({ entity: 'obras', op: 'delete', recordId: id, payload: null });
+}
+
+/**
+ * Apaga a obra. Se ela tem obra vinculada: com `excluirVinculada` apaga as duas;
+ * sem, a vinculada é mantida e perde o vínculo (o banco faz o mesmo por
+ * `on delete set null`, mas o Dexie local precisa ser atualizado aqui).
+ */
+export async function deleteObra(id: string, opcoes: { excluirVinculada?: boolean } = {}): Promise<void> {
+  const obra = await db.obras.get(id);
+  const vinculadaId = obra?.obra_vinculada_id ?? null;
+  await apagarObraLocalERemoto(id);
+  if (vinculadaId) {
+    if (opcoes.excluirVinculada) {
+      await apagarObraLocalERemoto(vinculadaId);
+    } else if (await db.obras.get(vinculadaId)) {
+      await gravarObra(vinculadaId, { obra_vinculada_id: null } as Partial<NovaObra>);
+    }
+  }
   triggerBackgroundSync();
 }
 
