@@ -8,7 +8,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../sync/sync', () => ({ syncNow: vi.fn(() => Promise.resolve()) }));
 vi.mock('../lib/listas', () => ({ sincronizarCatalogoDeObra: vi.fn(() => Promise.resolve()) }));
 
-const { createFonte, createObra, updateFonte, deleteFonte } = await import('./repo');
+const {
+  createFonte,
+  createObra,
+  updateFonte,
+  deleteFonte,
+  updateObra,
+  vincularObras,
+  resolverDivergencia,
+  criarContraparteVinculada,
+  deleteObra,
+} = await import('./repo');
 const { db } = await import('./localDb');
 import type { NovaFonte, NovaObra } from './repo';
 
@@ -197,5 +207,103 @@ describe('updateFonte — fila de sincronização', () => {
     expect(item.op).toBe('update');
     expect(item.recordId).toBe(fonte.id);
     expect((item.payload as { atualizado_por_scraper: boolean }).atualizado_por_scraper).toBe(true);
+  });
+});
+
+describe('obras vinculadas', () => {
+  async function parVinculado(a: Partial<NovaObra> = {}, b: Partial<NovaObra> = {}) {
+    const obraA = await createObra(novaObra({ tipo: 'Novel', titulo: 'Solo', ...a }));
+    const obraB = await createObra(novaObra({ tipo: 'Manhwa', titulo: 'Solo', ...b }));
+    await vincularObras(obraA.id, obraB.id);
+    return { obraA, obraB };
+  }
+
+  it('autor só espelha quando o destino está vazio', async () => {
+    const { obraA, obraB } = await parVinculado();
+
+    await updateObra(obraA.id, { autor: 'Ana' });
+    expect((await db.obras.get(obraB.id))?.autor).toBe('Ana');
+
+    // Destino já preenchido: editar um lado não sobrescreve o outro.
+    await updateObra(obraA.id, { autor: 'Bia' });
+    expect((await db.obras.get(obraA.id))?.autor).toBe('Bia');
+    expect((await db.obras.get(obraB.id))?.autor).toBe('Ana');
+  });
+
+  it('os demais campos continuam sobrescrevendo', async () => {
+    const { obraA, obraB } = await parVinculado({ generos: ['X'] }, { generos: ['Y'] });
+    await updateObra(obraA.id, { generos: ['Z'] });
+    expect((await db.obras.get(obraB.id))?.generos).toEqual(['Z']);
+  });
+
+  it('vincular preenche campos vazios e enfileira as duas obras', async () => {
+    const obraA = await createObra(novaObra({ tipo: 'Novel', autor: 'Ana', tags: ['t'] }));
+    const obraB = await createObra(novaObra({ tipo: 'Manhwa', generos: ['G'] }));
+    await db.syncQueue.clear();
+
+    await vincularObras(obraA.id, obraB.id);
+
+    const a = await db.obras.get(obraA.id);
+    const b = await db.obras.get(obraB.id);
+    expect(a?.obra_vinculada_id).toBe(obraB.id);
+    expect(b?.obra_vinculada_id).toBe(obraA.id);
+    expect(b?.autor).toBe('Ana');
+    expect(b?.tags).toEqual(['t']);
+    expect(a?.generos).toEqual(['G']);
+    const fila = await db.syncQueue.where('entity').equals('obras').toArray();
+    expect(new Set(fila.map((i) => i.recordId))).toEqual(new Set([obraA.id, obraB.id]));
+  });
+
+  it('vincular com conflito sem escolha deixa os valores como estão', async () => {
+    const obraA = await createObra(novaObra({ titulo: 'A' }));
+    const obraB = await createObra(novaObra({ titulo: 'B' }));
+    await vincularObras(obraA.id, obraB.id);
+    expect((await db.obras.get(obraA.id))?.titulo).toBe('A');
+    expect((await db.obras.get(obraB.id))?.titulo).toBe('B');
+  });
+
+  it('resolverDivergencia aplica as escolhas nos dois lados', async () => {
+    const obraA = await createObra(novaObra({ titulo: 'A', autor: 'Ana', generos: ['X'] }));
+    const obraB = await createObra(novaObra({ titulo: 'B', autor: 'Bia', generos: ['Y'] }));
+    await vincularObras(obraA.id, obraB.id);
+
+    await resolverDivergencia(obraA.id, obraB.id, { titulo: 'a', autor: 'combinar', generos: 'combinar' });
+
+    const a = await db.obras.get(obraA.id);
+    const b = await db.obras.get(obraB.id);
+    expect(b?.titulo).toBe('A');
+    expect(a?.autor).toBe('Ana, Bia');
+    expect(b?.autor).toBe('Ana, Bia');
+    expect(a?.generos).toEqual(['X', 'Y']);
+    expect(b?.generos).toEqual(['X', 'Y']);
+  });
+
+  it('contraparte copia o autor e usa o tipo pedido', async () => {
+    const novel = await createObra(novaObra({ tipo: 'Novel', autor: 'Ana' }));
+    const manhua = await criarContraparteVinculada(novel, 'Manhua');
+    expect(manhua.tipo).toBe('Manhua');
+    expect(manhua.autor).toBe('Ana');
+    expect((await db.obras.get(manhua.id))?.obra_vinculada_id).toBe(novel.id);
+
+    const manhwa = await createObra(novaObra({ tipo: 'Manhwa' }));
+    const contraparte = await criarContraparteVinculada(manhwa, 'Novel');
+    expect(contraparte.tipo).toBe('Novel');
+  });
+
+  it('deleteObra sem excluir a vinculada mantém a outra e zera o vínculo', async () => {
+    const { obraA, obraB } = await parVinculado();
+    await deleteObra(obraA.id);
+    expect(await db.obras.get(obraA.id)).toBeUndefined();
+    expect((await db.obras.get(obraB.id))?.obra_vinculada_id).toBeNull();
+  });
+
+  it('deleteObra excluindo a vinculada apaga as duas e enfileira os deletes', async () => {
+    const { obraA, obraB } = await parVinculado();
+    await db.syncQueue.clear();
+    await deleteObra(obraA.id, { excluirVinculada: true });
+    expect(await db.obras.get(obraA.id)).toBeUndefined();
+    expect(await db.obras.get(obraB.id)).toBeUndefined();
+    const deletes = await db.syncQueue.where('entity').equals('obras').toArray();
+    expect(deletes.filter((i) => i.op === 'delete').map((i) => i.recordId).sort()).toEqual([obraA.id, obraB.id].sort());
   });
 });

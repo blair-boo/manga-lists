@@ -1,0 +1,66 @@
+/* Aviso de divergência entre obras vinculadas e modal de resolução. */
+
+.aviso-vinculos {
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--text-h);
+  background: transparent;
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.vinculo-conflito-obras {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.vinculo-conflito-secao {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vinculo-conflito-secao h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.vinculo-conflito-lista {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.vinculo-conflito-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.vinculo-conflito-campo legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.vinculo-conflito-campo label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.vinculo-conflito-campo input[type='radio'] {
+  margin-top: 3px;
+}

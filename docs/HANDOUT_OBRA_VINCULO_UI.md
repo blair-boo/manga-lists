@@ -335,3 +335,11 @@ Atenção: o TagPicker também é usado para "Alternative title" com `options={[
 ## Perguntas de acompanhamento embutidas (não bloqueiam; decidir se aparecerem)
 - Se o projeto já tiver um handout anterior com `mensagemDeErro`/`useAsyncAction` implementados, reutilizá-los nos novos handlers em vez de recriar padrão de erro.
 - Se `src/sync/sync.ts` usar mapeamento explícito coluna↔campo, incluir `classificacao` e `ordem` nele; se usar `bulkPut` do objeto cru, nada a fazer.
+
+## Atualização: autor, divergências e exclusão em par
+- `autor` entra nos campos espelhados, mas só copia para a obra vinculada quando o destino está vazio (autor da novel e da adaptação costumam diferir). Os demais campos continuam sobrescrevendo.
+- A lista de campos espelhados e as regras de conflito ficam em `src/lib/conflitosVinculo.ts`. `repo.ts` expõe `vincularObras(a, b, escolhas?)` e `resolverDivergencia(a, b, escolhas?)`, que preenchem campos vazios e aplicam as escolhas (unir sem duplicar, manter o valor de uma obra, ou manter cada autor).
+- Ao vincular obras existentes com valores diferentes, `ConflitosVinculoModal` mostra o que será preenchido e, por campo, a origem de cada valor.
+- `AvisoDivergenciaVinculos` aparece acima do campo de busca na página inicial (contagem) e entre Back/Next e o título na obra, quando um par vinculado diverge (escrita do scraper ou import, ou vínculo antigo). Autor diferente nos dois lados não dispara o aviso.
+- Excluir obra vinculada pergunta se apaga a vinculada junto; se não, ela é mantida e perde o vínculo.
+- A contraparte de Manga/Manhwa/Manhua nasce Novel; a de uma Novel pergunta se é Manga, Manhwa ou Manhua. O autor é copiado na criação.

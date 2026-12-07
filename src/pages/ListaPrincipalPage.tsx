@@ -4,6 +4,7 @@ import { db } from '../db/localDb';
 import { ObraCard } from '../components/ObraCard';
 import { TagPicker } from '../components/TagPicker';
 import { BuscaObras } from '../components/BuscaObras';
+import { AvisoDivergenciaVinculos } from '../components/AvisoDivergenciaVinculos';
 import { useModoEdicao } from '../components/ModoEdicaoContext';
 import {
   IconeColorido,
@@ -416,6 +417,7 @@ export function ListaPrincipalPage() {
 
   return (
     <div className="lista-principal">
+      <AvisoDivergenciaVinculos />
       <BuscaObras value={busca} onChange={setBusca} />
 
       <div className="status-chips">
