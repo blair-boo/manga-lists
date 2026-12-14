@@ -39,9 +39,7 @@
     "id": "comix",
     "nome": "Comix (initial-data / React Query)",
     "reconhecimento": "manga/detail data in the page's initial-data",
-    "dependencias_externas": [
-      "Paid scraping APIs (ScraperAPI, ScrapingBee, scrape.do), optional and on stand-by"
-    ],
+    "dependencias_externas": [],
     "ultimo_capitulo": true,
     "lista_reader": false,
     "catalogo": false,
@@ -131,8 +129,8 @@
   },
   {
     "id": "templetoons",
-    "nome": "Temple Scan (templetoons.com, Next.js)",
-    "reconhecimento": "Host templetoons.com",
+    "nome": "Temple Scan (templecomic.com, Next.js)",
+    "reconhecimento": "Host templecomic.com (or the old templetoons.com)",
     "dependencias_externas": [
       "curl_cffi library (imitates Chrome to pass Turnstile)"
     ],

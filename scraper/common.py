@@ -12,7 +12,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 from supabase import create_client
 
-import scraping_api
+import vigia_bloqueio
 
 HEADERS = {
     "User-Agent": (
@@ -72,30 +72,10 @@ def http_get(url: str, **kwargs):
 
     Em erro de rede (timeout, conexão) ou resposta 5xx, faz 1 retry após 2s
     antes de propagar/retornar. NÃO retenta em 403/503 com cara de Cloudflare —
-    isso já tem o fallback via curl em adapter_base.fetch_http, e insistir só
-    queimaria reputação de IP.
-
-    Hosts configurados em SCRAPING_API_HOSTS (com credencial de provider no
-    ambiente) são roteados por uma API de scraping (ScraperAPI/scrape.do) que
-    resolve o challenge JS do Cloudflare — o caso do comix.to, que challenge
-    direto/curl não passa. Roteando aqui, os três estágios (capítulos,
-    catálogo, descoberta) herdam o desvio de uma vez, já que todos passam por
-    http_get. Sem chave/host, é no-op: segue o caminho direto de sempre.
-
-    O roteamento é a primeira opção, não a única: quando NENHUM provider
-    responde (`buscar` devolve None — credencial vencida, cota estourada,
-    provider fora do ar), a request cai pro caminho direto abaixo em vez de
-    virar erro. Um domínio roteado nunca deve ficar 100% morto só porque a
-    conta paga expirou, ainda mais quando o site responde bem sem
-    intermediário. Ver scraping_api.py.
+    isso já tem o fallback via curl e curl_cffi em adapter_base.fetch_http, e
+    insistir só queimaria reputação de IP.
     """
     kwargs.setdefault("timeout", TIMEOUT)
-
-    if scraping_api.deve_rotear(url):
-        resp = scraping_api.buscar(_sessao_http(), url, params=kwargs.get("params"))
-        if resp is not None:
-            return resp
-        # Todos os providers falharam: segue pro acesso direto (abaixo).
 
     try:
         resp = _sessao_http().get(url, **kwargs)
@@ -195,45 +175,39 @@ def carregar_config_match(supabase) -> dict:
     return default
 
 
-# Chave em `configuracoes_scraper` onde vive o alerta de "os providers de
-# scraping fazem falta". A aba Updates lê essa linha e mostra o aviso.
-CHAVE_ALERTA_SCRAPING_API = "scraping_api_alerta"
+# Chave em `configuracoes_scraper` onde vive o alerta de "o comix voltou a
+# barrar o scraper". O nome vem da época das APIs pagas de scraping e ficou
+# igual pra não perder a linha já gravada; a aba Updates lê essa chave.
+CHAVE_ALERTA_BLOQUEIO = "scraping_api_alerta"
 
 
-def registrar_alerta_scraping_api(supabase, origem: str) -> dict[str, str]:
+def registrar_alerta_bloqueio(supabase, origem: str) -> dict[str, str]:
     """
-    Fecha o ciclo do stand-by: grava (ou limpa) o alerta de que o caminho pago
-    de scraping é necessário de novo.
-
-    Os hosts vêm de `scraping_api.necessidades()`, preenchido durante a run
-    toda vez que um domínio configurado leva bloqueio no acesso direto. Com os
-    providers em stand-by, esse é o único sinal de que as chaves precisam
-    voltar — sem ele o scraper simplesmente pararia de achar capítulo naquele
-    site, em silêncio.
+    Grava (ou limpa) o alerta de que um domínio vigiado do comix foi barrado
+    nesta run. Os hosts vêm de `vigia_bloqueio.bloqueios()`, preenchido
+    durante a run. Sem esse aviso o scraper pararia de achar capítulo no comix
+    em silêncio.
 
     O registro é por `origem` ('capitulos', 'obras', ...): cada run sobrescreve
     só a própria chave, então uma run limpa não apaga o alerta que outro
-    estágio acabou de levantar. Devolve os hosts que precisaram do caminho pago
-    (vazio = nada a renovar).
+    estágio acabou de levantar. Devolve os hosts barrados (vazio = tudo ok).
 
-    Best-effort: falha aqui (tabela ausente, RLS) não derruba a run — o alerta
-    é diagnóstico, não o trabalho.
+    Best-effort: falha aqui (tabela ausente, RLS) não derruba a run.
     """
-    hosts = scraping_api.necessidades()
+    hosts = vigia_bloqueio.bloqueios()
     try:
-        resp = supabase.table("configuracoes_scraper").select("valor").eq("chave", CHAVE_ALERTA_SCRAPING_API).execute()
+        resp = supabase.table("configuracoes_scraper").select("valor").eq("chave", CHAVE_ALERTA_BLOQUEIO).execute()
         atual = resp.data[0]["valor"] if resp.data and isinstance(resp.data[0].get("valor"), dict) else {}
         atual[origem] = {"hosts": hosts, "em": datetime.now(timezone.utc).isoformat()}
         supabase.table("configuracoes_scraper").upsert(
-            {"chave": CHAVE_ALERTA_SCRAPING_API, "valor": atual}
+            {"chave": CHAVE_ALERTA_BLOQUEIO, "valor": atual}
         ).execute()
     except Exception as exc:  # noqa: BLE001 - diagnóstico não pode derrubar a run
-        print(f"  aviso: não consegui gravar o alerta de scraping_api: {exc}", file=sys.stderr)
+        print(f"  aviso: não consegui gravar o alerta de bloqueio: {exc}", file=sys.stderr)
 
     if hosts:
         print(
-            "\nATENÇÃO: estes domínios ficaram bloqueados no acesso direto e precisam "
-            "das APIs de scraping (renove as secrets):",
+            "\nATENÇÃO: estes domínios do comix bloquearam o scraper nesta run:",
             file=sys.stderr,
         )
         for host, diag in hosts.items():
