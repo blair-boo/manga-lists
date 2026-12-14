@@ -74,6 +74,11 @@ plano (`src/sync/sync.ts`). Regras:
 
 - Scraper em `scraper/` (Python), um workflow por estágio em `.github/workflows`.
   Segredos de scraping ficam nos secrets do GitHub, nunca no código.
+- Adaptador novo ou alterado: preencher `reconhecimento` e
+  `dependencias_externas` na classe e rodar `python scraper/exportar_adaptadores.py`
+  (gera `src/data/adaptadores.json`, a ficha que o app mostra; um teste falha se
+  estiver desatualizado). Espelhos do mesmo site compartilham
+  `sites_suportados.grupo`; `host` é único, então um site tem uma linha só.
 - Backup semanal para o Cloudflare R2: `scraper/backup_supabase.py` e
   `.github/workflows/backup.yml`; verificação e restauração em
   `scripts/restaurar-supabase.mjs`. Detalhes na seção 10 do README.

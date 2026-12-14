@@ -1,0 +1,140 @@
+[
+  {
+    "id": "magustoon",
+    "nome": "Magus Toon (Astro, /series/<slug>/chapter-<N>)",
+    "reconhecimento": "Host magustoon, or /_vcomics/ Astro bundle in the HTML",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "cms-generico",
+    "nome": "Generic CMS (/series/ + api/posts)",
+    "reconhecimento": "The api.<domain>/api/posts endpoint answers in the expected format",
+    "dependencias_externas": [
+      "Site API on the api.<domain> subdomain"
+    ],
+    "ultimo_capitulo": true,
+    "lista_reader": true,
+    "catalogo": true,
+    "busca": true
+  },
+  {
+    "id": "ezmanga",
+    "nome": "EzManga (Angular ng-state)",
+    "reconhecimento": "ng-state block (Angular) in the HTML",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "comix",
+    "nome": "Comix (initial-data / React Query)",
+    "reconhecimento": "manga/detail data in the page's initial-data",
+    "dependencias_externas": [
+      "Paid scraping APIs (ScraperAPI, ScrapingBee, scrape.do), optional and on stand-by"
+    ],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "novelshub",
+    "nome": "NovelsHub (Next.js multi-tenant, via RSS feed.xml)",
+    "reconhecimento": "novelshub-site-theme marker in the HTML",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "readhive",
+    "nome": "Readhive (Laravel/Unpoly, single-site)",
+    "reconhecimento": "Unpoly up-follow links plus /series/<id> links",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": true,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "ts_theme",
+    "nome": "Themesia / ts_reader (kingofshojo, arenascan)",
+    "reconhecimento": "eplister and chapterlist classes on the work page",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "mgread",
+    "nome": "Mgread.io (tema init-manga, single-site)",
+    "reconhecimento": "init-manga WordPress theme",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "madara",
+    "nome": "Madara (WordPress, via ajax/chapters/)",
+    "reconhecimento": "Madara theme classes (listing-chapters_wrap, wp-manga)",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": true,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "vymanga",
+    "nome": "VyManga (Laravel, single-site)",
+    "reconhecimento": "Host vymanga.com/.net or og:site_name VyManga",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "mangafox",
+    "nome": "MangaFox / FanFox (single-site)",
+    "reconhecimento": "Host fanfox.net/mangafox.me, or FanFox page with /manga/<slug>/c<N>/ links",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "sakuraze",
+    "nome": "Sakuraze (SPA React + API Supabase pública)",
+    "reconhecimento": "Host sakuraze.vercel.app",
+    "dependencias_externas": [
+      "Sakuraze's own Supabase database (public key from the site)"
+    ],
+    "ultimo_capitulo": true,
+    "lista_reader": true,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "templetoons",
+    "nome": "Temple Scan (templetoons.com, Next.js)",
+    "reconhecimento": "Host templetoons.com",
+    "dependencias_externas": [
+      "curl_cffi library (imitates Chrome to pass Turnstile)"
+    ],
+    "ultimo_capitulo": true,
+    "lista_reader": true,
+    "catalogo": true,
+    "busca": true
+  }
+]

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { campoPorDominio, colunaCsvDaFonte, deriveSite, dominioDeUrl, normalizarDominioScan, tituloNoSite } from './site';
+import {
+  campoPorDominio,
+  colunaCsvDaFonte,
+  deriveSite,
+  dominioDeUrl,
+  grupoParaNovoDominio,
+  hostCanonico,
+  normalizarDominioScan,
+  tituloNoSite,
+} from './site';
 
 describe('dominioDeUrl', () => {
   it('extrai o host de uma URL válida', () => {
@@ -100,5 +109,28 @@ describe('normalizarDominioScan', () => {
     expect(normalizarDominioScan('')).toBeNull();
     expect(normalizarDominioScan('   ')).toBeNull();
     expect(normalizarDominioScan('lehzin')).toBeNull();
+  });
+});
+
+describe('espelhos de domínio', () => {
+  it('tira o prefixo mobile do host', () => {
+    expect(hostCanonico('m.webtoons.com')).toBe('webtoons.com');
+    expect(hostCanonico('www.tapas.io')).toBe('tapas.io');
+    expect(hostCanonico('comix.to')).toBe('comix.to');
+  });
+
+  it('põe a versão mobile no grupo do domínio que já existe', () => {
+    const existentes = [
+      { nome: 'webtoons.com', url_base: 'https://www.webtoons.com', grupo: 'webtoons.com' },
+      { nome: 'tapas.io', url_base: 'https://tapas.io', grupo: null },
+    ];
+    expect(grupoParaNovoDominio('m.webtoons.com', existentes)).toBe('webtoons.com');
+    expect(grupoParaNovoDominio('m.tapas.io', existentes)).toBe('tapas.io');
+    expect(grupoParaNovoDominio('outro.com', existentes)).toBeNull();
+  });
+
+  it('não agrupa sites diferentes com o mesmo nome e outro TLD', () => {
+    const existentes = [{ nome: 'wuxiaworld.com', url_base: 'https://www.wuxiaworld.com' }];
+    expect(grupoParaNovoDominio('wuxiaworld.eu', existentes)).toBeNull();
   });
 });

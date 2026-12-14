@@ -162,7 +162,7 @@ function SecaoSitesSuportados() {
         />
       </div>
 
-      <ListaSitesSuportados sites={sitesInfo.sites} carregando={carregando} erro={erro} />
+      <ListaSitesSuportados sites={sitesInfo.sites} carregando={carregando} erro={erro} recarregar={recarregar} />
     </section>
   );
 }

@@ -14,6 +14,7 @@ import sys
 import traceback
 from datetime import datetime, timezone
 
+import saude
 import scraping_api
 from adapter_base import fetch_http
 from adapters import REGISTRY, STATUS_OK, carregar_designacoes, resolver_access_strategy
@@ -151,6 +152,17 @@ def processar_grupo(
     return atualizadas, falhas, sem_capitulo
 
 
+def _carregar_sem_scraper(supabase) -> set[str]:
+    """Nomes dos domínios marcados sem scraper por decisão (migration 0029). Vazio se a coluna não existe."""
+    try:
+        linhas = buscar_todas(
+            lambda: supabase.table("sites_suportados").select("nome").eq("sem_scraper", True).order("nome")
+        )
+    except Exception:  # noqa: BLE001
+        return set()
+    return {str(s["nome"]).lower() for s in linhas or []}
+
+
 def executar(supabase) -> None:
     """
     Verifica as fontes aprovadas agrupadas por domínio, com uma run de
@@ -174,6 +186,7 @@ def executar(supabase) -> None:
     base_por_site = {s["nome"]: s.get("url_base") for s in sites}
     for nome, cfg in SITES_NEXTJS_CMS.items():
         base_por_site.setdefault(nome, cfg["site"])
+    sem_scraper = _carregar_sem_scraper(supabase)
 
     grupos: dict[str | None, list[dict]] = {}
     for fonte in fontes:
@@ -201,11 +214,24 @@ def executar(supabase) -> None:
             # Domínio roteável que parou de entregar capítulo em massa entra no
             # alerta mesmo sem ter havido bloqueio explícito (ver
             # avaliar_taxa_sem_capitulo). Nos demais domínios é no-op.
-            if dominio:
-                scraping_api.avaliar_taxa_sem_capitulo(dominio, len(grupo), sem_capitulo)
+            resumo = {"verificadas": len(grupo), "falhas": falhas, "sem_capitulo": sem_capitulo}
             status = "concluido" if falhas == 0 else "erro"
             mensagem = None if falhas == 0 else f"{falhas} fonte(s) falharam ao verificar"
-            finalizar_run(supabase, run_id, status, mensagem, resumo={"verificadas": len(grupo), "falhas": falhas})
+            if dominio:
+                scraping_api.avaliar_taxa_sem_capitulo(dominio, len(grupo), sem_capitulo)
+                # Saúde do domínio: "concluido" sozinho não diz se veio
+                # capítulo. Domínio com adaptador que parou de entregar vira
+                # 'alerta', com o adaptador no texto pra saber qual quebrou.
+                tem_adaptador = bool((designacoes.get(dominio.lower()) or {}).get("adaptador"))
+                estado = saude.gravar_saude(
+                    supabase, dominio, len(grupo), sem_capitulo, tem_adaptador, dominio.lower() in sem_scraper
+                )
+                resumo["saude"] = estado
+                if falhas == 0 and saude.eh_alerta(estado):
+                    status = "alerta"
+                    adaptador = designacoes[dominio.lower()]["adaptador"]
+                    mensagem = f"adapter '{adaptador}': {saude.detalhe_saude(len(grupo), sem_capitulo)}"
+            finalizar_run(supabase, run_id, status, mensagem, resumo=resumo)
         except Exception as exc:  # noqa: BLE001 - um domínio com erro não derruba os seguintes
             total_falhas += 1
             finalizar_run(supabase, run_id, "erro", f"{exc}\n{traceback.format_exc()}"[:2000])

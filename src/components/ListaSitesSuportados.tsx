@@ -1,11 +1,17 @@
 import { useState } from 'react';
 import type { SiteComRun, StatusAgregadoRun } from '../hooks/useSitesSuportados';
-import type { ScraperRun } from '../types';
+import type { ScraperRun, SiteSuportado } from '../types';
+import { capacidadesDoAdaptador, fichaDoAdaptador, nomeDoAdaptador, precisaAtencao, ROTULO_SAUDE } from '../lib/adaptadores';
+import { definirGrupoDominio } from '../lib/scraperConfig';
+import { mensagemDeErro } from '../lib/erros';
+import { useDialogos } from './Dialogo';
+import { useToast } from './Toast';
 
 const STATUS_LABEL: Record<ScraperRun['status'], string> = {
   rodando: 'In progress',
   concluido: 'Done',
   erro: 'Error',
+  alerta: 'Warning',
   nao_suportado: 'Not supported',
   sem_adaptador: 'No adapter',
 };
@@ -14,6 +20,7 @@ const STATUS_CLASSE: Record<ScraperRun['status'], string> = {
   rodando: 'site-status-rodando',
   concluido: 'site-status-ok',
   erro: 'site-status-erro',
+  alerta: 'site-status-alerta',
   nao_suportado: 'site-status-nao-suportado',
   sem_adaptador: 'site-status-sem-adaptador',
 };
@@ -22,6 +29,7 @@ const AGREGADO_LABEL: Record<StatusAgregadoRun, string> = {
   sem_runs: 'no run yet',
   rodando: 'In progress',
   erro: 'Error',
+  alerta: 'Warning',
   concluido: 'Done',
 };
 
@@ -29,6 +37,7 @@ const AGREGADO_CLASSE: Record<StatusAgregadoRun, string> = {
   sem_runs: 'site-status-nunca',
   rodando: 'site-status-rodando',
   erro: 'site-status-erro',
+  alerta: 'site-status-alerta',
   concluido: 'site-status-ok',
 };
 
@@ -76,11 +85,14 @@ interface Props {
   sites: SiteComRun[];
   carregando: boolean;
   erro: string | null;
+  /** Recarrega a lista depois de editar um domínio (grupo de espelhos). */
+  recarregar?: () => void;
 }
 
-export function ListaSitesSuportados({ sites, carregando, erro }: Props) {
+export function ListaSitesSuportados({ sites, carregando, erro, recarregar }: Props) {
   const [expandido, setExpandido] = useState<string | null>(null);
   const [aberta, setAberta] = useState(false);
+  const comProblema = sites.filter(({ site }) => precisaAtencao(site)).length;
 
   return (
     <div className="dominios-sem-adaptador">
@@ -91,10 +103,18 @@ export function ListaSitesSuportados({ sites, carregando, erro }: Props) {
         aria-expanded={aberta}
       >
         {aberta ? '▾' : '▸'} Approved domains ({carregando ? '…' : sites.length})
+        {!carregando && comProblema > 0 && <span className="site-status site-status-erro"> · {comProblema} need attention</span>}
       </button>
 
       {aberta && (
-        <ListaSitesSuportadosCorpo sites={sites} carregando={carregando} erro={erro} expandido={expandido} setExpandido={setExpandido} />
+        <ListaSitesSuportadosCorpo
+          sites={sites}
+          carregando={carregando}
+          erro={erro}
+          recarregar={recarregar}
+          expandido={expandido}
+          setExpandido={setExpandido}
+        />
       )}
     </div>
   );
@@ -104,6 +124,7 @@ function ListaSitesSuportadosCorpo({
   sites,
   carregando,
   erro,
+  recarregar,
   expandido,
   setExpandido,
 }: Props & { expandido: string | null; setExpandido: (v: string | null) => void }) {
@@ -129,31 +150,114 @@ function ListaSitesSuportadosCorpo({
               onClick={() => setExpandido(aberto ? null : site.id)}
               aria-expanded={aberto}
             >
-              <span className="site-nome">{site.nome}</span>
+              <span className="site-nome">
+                {site.nome}
+                <span className="site-adaptador">{site.sem_scraper ? 'Not scraped (official platform)' : nomeDoAdaptador(site.adaptador)}</span>
+              </span>
               <span className="site-status-col">
                 <StatusResumidoScraper run={ultimaRunObras} />
               </span>
               <span className="site-status-col">
-                <StatusResumidoScraper run={ultimaRunCapitulos} />
+                {site.saude ? <SaudeDominio site={site} /> : <StatusResumidoScraper run={ultimaRunCapitulos} />}
               </span>
             </button>
 
-            {aberto && (
-              <div className="site-detalhe">
-                {ultimaRunObras ? (
-                  <>
-                    <p>Works, started: {formatarDataHora(ultimaRunObras.iniciado_em)}</p>
-                    <p>Works, finished: {formatarDataHora(ultimaRunObras.finalizado_em)}</p>
-                    {ultimaRunObras.mensagem && <p>{ultimaRunObras.mensagem}</p>}
-                  </>
-                ) : (
-                  <p>This site's catalog hasn't been scanned yet.</p>
-                )}
-              </div>
-            )}
+            {aberto && <DetalheSite site={site} ultimaRunObras={ultimaRunObras} aoSalvar={recarregar} />}
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const SAUDE_CLASSE: Record<NonNullable<SiteSuportado['saude']>, string> = {
+  ok: 'site-status-ok',
+  degradado: 'site-status-alerta',
+  parado: 'site-status-erro',
+  sem_adaptador: 'site-status-sem-adaptador',
+  sem_scraper: 'site-status-nao-suportado',
+};
+
+function SaudeDominio({ site }: { site: SiteSuportado }) {
+  if (!site.saude) return null;
+  const falhouReteste = site.adaptador && !site.sem_scraper && site.reteste?.ok === false;
+  if (falhouReteste && site.saude === 'ok') {
+    return <span className="site-status site-status-alerta">Check failed</span>;
+  }
+  return <span className={`site-status ${SAUDE_CLASSE[site.saude]}`}>{ROTULO_SAUDE[site.saude]}</span>;
+}
+
+function DetalheSite({
+  site,
+  ultimaRunObras,
+  aoSalvar,
+}: {
+  site: SiteSuportado;
+  ultimaRunObras: ScraperRun | null;
+  aoSalvar?: () => void;
+}) {
+  const { pedirTexto } = useDialogos();
+  const { mostrarToast } = useToast();
+  const ficha = fichaDoAdaptador(site.adaptador);
+
+  async function editarGrupo() {
+    const valor = await pedirTexto({
+      titulo: 'Mirror group',
+      mensagem: 'Main domain of this site (e.g. comix.to). Mirrors in the same group share the adapter. Leave empty to remove.',
+      valorInicial: site.grupo ?? '',
+      confirmarRotulo: 'Save',
+    });
+    if (valor === null) return;
+    try {
+      await definirGrupoDominio(site.id, valor);
+      mostrarToast('Mirror group saved. Adapter detection started.');
+      aoSalvar?.();
+    } catch (err) {
+      mostrarToast(mensagemDeErro(err), 'erro');
+    }
+  }
+
+  return (
+    <div className="site-detalhe">
+      <p>
+        <strong>Adapter:</strong> {site.sem_scraper ? 'none, official platform kept as link only' : nomeDoAdaptador(site.adaptador)}
+      </p>
+      {ficha && (
+        <>
+          <p>Fetches: {capacidadesDoAdaptador(ficha).join(', ')}</p>
+          <p>Recognizes the site by: {ficha.reconhecimento}</p>
+          <p>
+            Depends on: {ficha.dependencias_externas.length > 0 ? ficha.dependencias_externas.join('; ') : 'only the site itself'}
+          </p>
+        </>
+      )}
+      <p>
+        <strong>Mirror group:</strong> {site.grupo ?? 'none'}{' '}
+        <button type="button" className="site-detalhe-acao" onClick={() => void editarGrupo()}>
+          Edit
+        </button>
+      </p>
+      {site.saude_detalhe && (
+        <p>
+          Chapters, last run: {site.saude_detalhe} ({formatarDataHora(site.saude_em ?? null)})
+        </p>
+      )}
+      {site.adaptador && <p>Last chapter found: {formatarDataHora(site.ultimo_sucesso_em ?? null)}</p>}
+      {site.reteste && (
+        <p>
+          Weekly adapter check: {site.reteste.ok ? 'OK' : 'Failed'} ({formatarDataHora(site.reteste.em)})
+          {site.reteste.diagnostico ? `, ${site.reteste.diagnostico}` : ''}
+        </p>
+      )}
+      {ultimaRunObras ? (
+        <>
+          <p>Works, started: {formatarDataHora(ultimaRunObras.iniciado_em)}</p>
+          <p>Works, finished: {formatarDataHora(ultimaRunObras.finalizado_em)}</p>
+          {ultimaRunObras.mensagem && <p>{ultimaRunObras.mensagem}</p>}
+        </>
+      ) : (
+        <p>This site's catalog hasn't been scanned yet.</p>
+      )}
     </div>
   );
 }

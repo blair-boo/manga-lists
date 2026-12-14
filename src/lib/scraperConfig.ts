@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient';
 import { buscarTudoPaginado } from './paginacao';
 import { controlarScraper } from './scraperControl';
-import { dominioDeUrl, normalizarDominioScan } from './site';
+import { dominioDeUrl, grupoParaNovoDominio, normalizarDominioScan } from './site';
 
 // Movida pra ./site (módulo puro, testável sem puxar o cliente Supabase);
 // re-exportada aqui pra manter os imports existentes válidos.
@@ -96,6 +96,53 @@ function origemDeUrl(url: string, dominio: string): string {
   }
 }
 
+interface DominioConhecido {
+  id: string;
+  nome: string;
+  url_base: string | null;
+  ativo: boolean;
+  grupo?: string | null;
+}
+
+async function listarDominiosConhecidos(): Promise<DominioConhecido[]> {
+  return buscarTudoPaginado<DominioConhecido>((from, to) =>
+    supabase.from('sites_suportados').select('*').order('nome').range(from, to)
+  );
+}
+
+/**
+ * O domínio já está em sites_suportados, pelo nome ou pelo host da url_base?
+ * Olhar só o nome deixou passar duplicatas como 'bellerepository' e
+ * 'bellerepository.com' (mesmo site, duas linhas).
+ */
+export function dominioJaCadastrado(dominio: string, existentes: { nome: string; url_base: string | null }[]): boolean {
+  return existentes.some(
+    (s) => String(s.nome).toLowerCase() === dominio || dominioDeUrl(s.url_base ?? '') === dominio
+  );
+}
+
+/** `{ grupo }` quando o domínio novo é espelho mobile de um existente; vazio senão. */
+function campoGrupo(dominio: string, existentes: DominioConhecido[]): { grupo?: string } {
+  const grupo = grupoParaNovoDominio(dominio, existentes);
+  return grupo ? { grupo } : {};
+}
+
+/**
+ * Coloca (ou tira, com texto vazio) um domínio num grupo de espelhos. O grupo
+ * é o nome do domínio principal (ex.: 'comix.to'); o estágio designar copia o
+ * adaptador de um membro pros outros. Dispara a detecção em seguida.
+ */
+export async function definirGrupoDominio(id: string, grupo: string): Promise<void> {
+  const valor = normalizarDominioScan(grupo);
+  const { error } = await supabase.from('sites_suportados').update({ grupo: valor }).eq('id', id);
+  if (error) throw error;
+  try {
+    await controlarScraper('designar', 'start');
+  } catch {
+    /* best-effort: o botão "Detect adapters" refaz */
+  }
+}
+
 /**
  * Quando a usuária insere manualmente uma fonte de um domínio ainda não
  * cadastrado em `sites_suportados`, registra um PEDIDO de aprovação
@@ -113,20 +160,19 @@ export async function registrarDominioManual(url: string): Promise<void> {
   const dominio = dominioDeUrl(url);
   if (!dominio) return;
   try {
-    const data = await buscarTudoPaginado<{ nome: string; url_base: string | null }>((from, to) =>
-      supabase.from('sites_suportados').select('nome, url_base').order('nome').range(from, to)
-    );
-    const conhecidos = new Set<string>();
-    for (const s of data) {
-      if (s.nome) conhecidos.add(String(s.nome).toLowerCase());
-      const h = dominioDeUrl(s.url_base ?? '');
-      if (h) conhecidos.add(h);
-    }
-    if (conhecidos.has(dominio)) return; // já aprovado ou já pendente: sem pedido novo
+    const data = await listarDominiosConhecidos();
+    if (dominioJaCadastrado(dominio, data)) return; // já aprovado ou já pendente: sem pedido novo
 
-    await supabase
-      .from('sites_suportados')
-      .insert({ nome: dominio, url_base: origemDeUrl(url, dominio), estrategia: 'fetch_direto', ativo: false });
+    // O índice único em `host` (migration 0029) recusa um segundo cadastro do
+    // mesmo site; nesse caso não há pedido novo a criar, e a detecção abaixo
+    // é inofensiva.
+    await supabase.from('sites_suportados').insert({
+      nome: dominio,
+      url_base: origemDeUrl(url, dominio),
+      estrategia: 'fetch_direto',
+      ativo: false,
+      ...campoGrupo(dominio, data),
+    });
 
     try {
       await controlarScraper('designar', 'start');
@@ -194,9 +240,7 @@ export async function adicionarDominioSeguro(entrada: string): Promise<Resultado
   const dominio = dominioDeUrl(url);
   if (!dominio) throw new Error('Invalid domain/URL');
 
-  const data = await buscarTudoPaginado<{ id: string; nome: string; url_base: string | null; ativo: boolean }>(
-    (from, to) => supabase.from('sites_suportados').select('id, nome, url_base, ativo').order('nome').range(from, to)
-  );
+  const data = await listarDominiosConhecidos();
   const existente = data.find(
     (s) => String(s.nome).toLowerCase() === dominio || dominioDeUrl(s.url_base ?? '') === dominio
   );
@@ -209,9 +253,13 @@ export async function adicionarDominioSeguro(entrada: string): Promise<Resultado
     const { error } = await supabase.from('sites_suportados').update({ ativo: true }).eq('id', existente.id);
     if (error) throw error;
   } else {
-    const { error } = await supabase
-      .from('sites_suportados')
-      .insert({ nome: dominio, url_base: origemDeUrl(url, dominio), estrategia: 'fetch_direto', ativo: true });
+    const { error } = await supabase.from('sites_suportados').insert({
+      nome: dominio,
+      url_base: origemDeUrl(url, dominio),
+      estrategia: 'fetch_direto',
+      ativo: true,
+      ...campoGrupo(dominio, data),
+    });
     if (error) throw error;
   }
 

@@ -46,8 +46,21 @@ create table sites_suportados (
     adaptador text, -- id do adaptador designado (NULL = sem adaptador ainda)
     access_strategy text, -- 'http' | 'playwright' | 'flaresolverr'; sobrescreve o padrão do adaptador
     diagnostico jsonb, -- relatório do modo diagnóstico quando nenhum adaptador se designou (NULL = designado/ok)
-    criado_em timestamptz not null default now() -- quando o domínio foi pedido (fila de aprovação mostra "requested")
+    criado_em timestamptz not null default now(), -- quando o domínio foi pedido (fila de aprovação mostra "requested")
+    -- Saúde e espelhos (migration 0029)
+    saude text check (saude in ('ok', 'degradado', 'parado', 'sem_adaptador', 'sem_scraper')), -- última run de capítulos (scraper/saude.py)
+    saude_detalhe text,
+    saude_em timestamptz,
+    ultimo_sucesso_em timestamptz, -- última run em que alguma fonte trouxe capítulo
+    reteste jsonb, -- último reteste semanal do adaptador (scraper/retestar_adaptadores.py)
+    sem_scraper boolean not null default false, -- plataforma oficial sem scraper por decisão: não conta como falha
+    grupo text, -- domínio principal do grupo de espelhos (ex.: 'comix.to'); designar copia o adaptador entre membros
+    host text generated always as (
+        lower(regexp_replace(substring(url_base from '^[a-zA-Z]+://([^/:?#]+)'), '^www\.', ''))
+    ) stored -- um site, uma linha: índice único abaixo
 );
+
+create unique index sites_suportados_host_key on sites_suportados (host);
 
 create table fontes (
     id uuid primary key default gen_random_uuid(),
@@ -75,8 +88,8 @@ create table listas (
 
 create table scraper_runs (
     id uuid primary key default gen_random_uuid(),
-    tipo text not null check (tipo in ('capitulos', 'obras', 'fontes', 'designar', 'novelupdates', 'reader')),
-    status text not null default 'rodando', -- 'rodando' | 'concluido' | 'erro'
+    tipo text not null check (tipo in ('capitulos', 'obras', 'fontes', 'designar', 'novelupdates', 'reader', 'reteste')),
+    status text not null default 'rodando', -- 'rodando' | 'concluido' | 'alerta' | 'erro'
     site_dominio text, -- nulo p/ 'capitulos'/'fontes' (globais); preenchido por 'obras'
     iniciado_em timestamptz not null default now(),
     finalizado_em timestamptz,

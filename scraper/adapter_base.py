@@ -281,6 +281,39 @@ class SourceAdapter:
     display_name: str = ""
     access_strategy_padrao: str = ACCESS_HTTP
 
+    # --- Ficha do adaptador ---------------------------------------------------
+    #
+    # Mostrada no app (Settings, "Approved domains") a partir de
+    # src/data/adaptadores.json, gerado por scraper/exportar_adaptadores.py.
+    # Textos em inglês porque vão pra interface. As capacidades (Reader,
+    # catálogo, busca) NÃO são declaradas: `capacidades()` as deduz dos
+    # métodos que a classe implementa, então não tem como a ficha mentir.
+    reconhecimento: str = ""  # como o designar reconhece o site
+    dependencias_externas: tuple[str, ...] = ()  # o que, fora do próprio site, precisa funcionar
+
+    def catalogo_ativo(self) -> bool:
+        """Catálogo/busca de obras ligado? Adaptador pode desligar (ver ComixAdapter)."""
+        return True
+
+    def capacidades(self) -> dict:
+        cls = type(self)
+        ativo = self.catalogo_ativo()
+        return {
+            "ultimo_capitulo": True,
+            "lista_reader": cls.listar_capitulos is not SourceAdapter.listar_capitulos,
+            "catalogo": hasattr(cls, "listar_catalogo") and ativo,
+            "busca": hasattr(cls, "buscar") and ativo,
+        }
+
+    def ficha(self) -> dict:
+        return {
+            "id": self.id,
+            "nome": self.display_name,
+            "reconhecimento": self.reconhecimento,
+            "dependencias_externas": list(self.dependencias_externas),
+            **self.capacidades(),
+        }
+
     def matches(self, url: str) -> bool:
         raise NotImplementedError
 
