@@ -207,10 +207,11 @@ export async function deleteObra(id: string, opcoes: { excluirVinculada?: boolea
   triggerBackgroundSync();
 }
 
-export type NovaFonte = Omit<Fonte, 'id' | 'criado_em'>;
+export type NovaFonte = Omit<Fonte, 'id' | 'criado_em' | 'atualizado_em'>;
 
 export async function createFonte(input: NovaFonte, dispararSync = true): Promise<Fonte> {
-  const fonte: Fonte = { ...input, id: newId(), criado_em: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const fonte: Fonte = { ...input, id: newId(), criado_em: now, atualizado_em: now };
   await db.fontes.put(fonte);
   await enqueueMutation({ entity: 'fontes', op: 'insert', recordId: fonte.id, payload: fonte });
   if (dispararSync) triggerBackgroundSync();
@@ -237,7 +238,7 @@ export async function updateFonte(id: string, changes: Partial<NovaFonte>): Prom
     merged.atualizado_por_scraper = false;
   }
 
-  await db.fontes.update(id, merged);
+  await db.fontes.update(id, { ...merged, atualizado_em: new Date().toISOString() });
   const full = await db.fontes.get(id);
   if (!full) return;
   await enqueueMutation({ entity: 'fontes', op: 'update', recordId: id, payload: full });
@@ -262,7 +263,7 @@ export async function setFonteTipo(fonteId: string, tipo: Fonte['tipo_detectado'
   const changes: Partial<NovaFonte> = { tipo_detectado: tipo, tipo_manual: true };
   if (novaObraId) changes.obra_id = novaObraId;
 
-  await db.fontes.update(fonteId, changes);
+  await db.fontes.update(fonteId, { ...changes, atualizado_em: new Date().toISOString() });
   const full = await db.fontes.get(fonteId);
   if (!full) return;
   await enqueueMutation({ entity: 'fontes', op: 'update', recordId: fonteId, payload: full });

@@ -62,7 +62,8 @@ create table fontes (
     ultima_verificacao timestamptz,
     tipo_detectado text check (tipo_detectado in ('manga', 'novel')), -- hierarquia de sinais (URL > título > og:type)
     tipo_manual boolean not null default false, -- true = decisão manual; o scraper nunca sobrescreve
-    criado_em timestamptz not null default now()
+    criado_em timestamptz not null default now(),
+    atualizado_em timestamptz not null default now() -- trigger set_atualizado_em; pull incremental do app
 );
 
 create table listas (
@@ -263,6 +264,7 @@ create table reader_capitulos (
 
 create index idx_fontes_obra_id on fontes(obra_id);
 create index idx_fontes_status_aprovacao on fontes(status_aprovacao);
+create index idx_fontes_atualizado_em on fontes(atualizado_em);
 create index idx_obras_titulo on obras(titulo);
 create index idx_listas_categoria on listas(categoria);
 create index idx_reader_obras_obra_id on reader_obras(obra_id);
@@ -283,23 +285,29 @@ end;
 $$ language plpgsql;
 
 create trigger trg_obras_atualizado_em
-before update on obras
+before insert or update on obras
 for each row execute function set_atualizado_em();
 
 -- As três tabelas do Reader precisam de atualizado_em porque o pull do app
 -- (src/sync/sync.ts) é INCREMENTAL nelas. O outro padrão de pull do repo
 -- (limpar e repovoar, usado em fontes) foi a causa real de linhas "sumindo"
 -- acima de 1000 registros, e reader_capitulos passa disso com poucas obras.
+-- Insert também é carimbado pelo servidor (migration 0027): o relógio do
+-- aparelho não decide atualizado_em.
+create trigger trg_fontes_atualizado_em
+before insert or update on fontes
+for each row execute function set_atualizado_em();
+
 create trigger trg_reader_obras_atualizado_em
-before update on reader_obras
+before insert or update on reader_obras
 for each row execute function set_atualizado_em();
 
 create trigger trg_reader_fontes_atualizado_em
-before update on reader_fontes
+before insert or update on reader_fontes
 for each row execute function set_atualizado_em();
 
 create trigger trg_reader_capitulos_atualizado_em
-before update on reader_capitulos
+before insert or update on reader_capitulos
 for each row execute function set_atualizado_em();
 
 -- Seed inicial de sites_suportados (ajustar conforme necessário)

@@ -6,6 +6,12 @@ type Row = Record<string, unknown> & { id: string };
 const servidor: Record<string, Row[]> = { obras: [], fontes: [], listas: [], reader_obras: [], reader_fontes: [], reader_capitulos: [] };
 vi.stubGlobal('navigator', { onLine: true });
 const atraso = () => new Promise((r) => setTimeout(r, 5));
+// Relógio do servidor falso: o upsert carimba atualizado_em como o trigger
+// set_atualizado_em do Postgres (insert ou update), sempre crescente.
+let relogioServidor = Date.parse('2026-06-01T00:00:00Z');
+const agoraServidor = () => new Date((relogioServidor += 1000)).toISOString();
+// Quantos upserts seguidos devem falhar (simula rede/servidor recusando o envio).
+let upsertsQueFalham = 0;
 
 vi.mock('../lib/supabaseClient', () => {
   function from(tabela: string) {
@@ -19,12 +25,20 @@ vi.mock('../lib/supabaseClient', () => {
       gt(_c: string, v: string) { filtroGt = v; return q; },
       eq() { return q; },
       delete() { return { eq: async (_c: string, id: string) => { await atraso(); servidor[tabela] = servidor[tabela].filter((r) => r.id !== id); return { error: null }; } }; },
-      async upsert(payload: Row) {
-        await atraso();
-        const i = servidor[tabela].findIndex((r) => r.id === payload.id);
-        if (i >= 0) servidor[tabela][i] = { ...servidor[tabela][i], ...payload };
-        else servidor[tabela].push({ ...payload });
-        return { error: null };
+      upsert(payload: Row) {
+        const executar = async () => {
+          await atraso();
+          if (upsertsQueFalham > 0) {
+            upsertsQueFalham--;
+            return { data: null, error: { message: 'falha simulada' } };
+          }
+          const linha = { ...payload, atualizado_em: agoraServidor() };
+          const i = servidor[tabela].findIndex((r) => r.id === payload.id);
+          if (i >= 0) servidor[tabela][i] = { ...servidor[tabela][i], ...linha };
+          else servidor[tabela].push(linha);
+          return { data: [{ atualizado_em: linha.atualizado_em }], error: null };
+        };
+        return { select: () => executar() };
       },
       then(res: (v: unknown) => unknown) {
         return atraso().then(() => {
@@ -43,7 +57,10 @@ vi.mock('../lib/supabaseClient', () => {
 
 const { createObra, createFonte, criarObraComFontes } = await import('../db/repo');
 const { db } = await import('../db/localDb');
-const { syncNow, hardSync, comLimiteDeTempo, mesmoRegistro } = await import('./sync');
+const {
+  syncNow, hardSync, comLimiteDeTempo, mesmoRegistro, localMaisNovo, configurarNovaTentativa, novaTentativaAgendada,
+  esperarSyncOcioso,
+} = await import('./sync');
 
 const obraBase = {
   tipo: 'Manhwa', titulo: 'T', titulos_alternativos: null, autor: null, artistas: null, capa_url: null,
@@ -70,6 +87,10 @@ async function esperar(cond: () => Promise<boolean>, ms = 3000) {
 }
 
 beforeEach(async () => {
+  upsertsQueFalham = 0;
+  configurarNovaTentativa();
+  // ciclo encadeado do teste anterior (reSyncPendente) não pode vazar pro próximo
+  await esperarSyncOcioso();
   for (const k of Object.keys(servidor)) servidor[k] = [];
   await Promise.all([
     db.obras.clear(), db.fontes.clear(), db.syncQueue.clear(), db.meta.clear(), db.listas.clear(),
@@ -95,7 +116,9 @@ describe('sync x escrita local concorrente', () => {
     for (let atrasoMs = 0; atrasoMs <= 80; atrasoMs += 8) {
       for (const k of Object.keys(servidor)) servidor[k] = [];
       await Promise.all([db.obras.clear(), db.fontes.clear(), db.syncQueue.clear(), db.meta.clear()]);
-      for (let i = 0; i < 1100; i++) servidor.fontes.push({ id: `f${i}`, obra_id: 'zz', url: `u${i}` });
+      for (let i = 0; i < 1100; i++) {
+        servidor.fontes.push({ id: `f${i}`, obra_id: 'zz', url: `u${i}`, atualizado_em: '2026-01-01T00:00:00Z' });
+      }
 
       const ciclo = syncNow();
       await new Promise((r) => setTimeout(r, atrasoMs));
@@ -112,7 +135,10 @@ describe('sync x escrita local concorrente', () => {
   }, 60_000);
 
   it('pull de fontes não apaga fonte local ainda não enviada e remove a que sumiu do servidor', async () => {
-    servidor.fontes.push({ id: 'a', obra_id: 'o', url: 'a' }, { id: 'b', obra_id: 'o', url: 'b' });
+    servidor.fontes.push(
+      { id: 'a', obra_id: 'o', url: 'a', atualizado_em: '2026-01-01T00:00:00Z' },
+      { id: 'b', obra_id: 'o', url: 'b', atualizado_em: '2026-01-01T00:00:00Z' }
+    );
     await syncNow();
     expect(await db.fontes.count()).toBe(2);
 
@@ -169,11 +195,15 @@ describe('sync x escrita local concorrente', () => {
     expect(await db.reader_capitulos.count()).toBeGreaterThan(0);
   });
 
-  it('pull de fontes só regrava as linhas que mudaram no servidor', async () => {
-    servidor.fontes.push({ id: 'a', obra_id: 'o', url: 'a' }, { id: 'b', obra_id: 'o', url: 'b' });
+  it('pull de fontes é incremental: só traz e regrava as linhas que mudaram no servidor', async () => {
+    servidor.fontes.push(
+      { id: 'a', obra_id: 'o', url: 'a', atualizado_em: '2026-01-01T00:00:00Z' },
+      { id: 'b', obra_id: 'o', url: 'b', atualizado_em: '2026-01-01T00:00:00Z' }
+    );
     await syncNow();
     const espiao = vi.spyOn(db.fontes, 'bulkPut');
-    servidor.fontes[1] = { ...servidor.fontes[1], url: 'b2' };
+    // scraper grava capítulo novo; o trigger carimba a linha
+    servidor.fontes[1] = { ...servidor.fontes[1], url: 'b2', atualizado_em: '2026-01-02T00:00:00Z' };
     await syncNow();
     const gravadas = espiao.mock.calls.flatMap((c) => (c[0] as readonly { id: string }[]).map((r) => r.id));
     espiao.mockRestore();
@@ -206,5 +236,120 @@ describe('sync x escrita local concorrente', () => {
     const r = await comLimiteDeTempo(new Promise(() => {}), 20);
     expect(r.ok).toBe(false);
     expect(await comLimiteDeTempo(Promise.resolve({ ok: true }), 20)).toEqual({ ok: true });
+  });
+});
+
+describe('last-write-wins por atualizado_em', () => {
+  it('localMaisNovo só protege a cópia local estritamente mais nova', () => {
+    const t = (iso: string) => ({ atualizado_em: iso });
+    expect(localMaisNovo(t('2026-01-02T00:00:00Z'), t('2026-01-01T00:00:00Z'))).toBe(true);
+    expect(localMaisNovo(t('2026-01-01T00:00:00Z'), t('2026-01-01T00:00:00Z'))).toBe(false);
+    expect(localMaisNovo(t('2026-01-01T00:00:00Z'), t('2026-01-02T00:00:00Z'))).toBe(false);
+    // formatos diferentes do mesmo instante (cliente vs Postgres com microssegundos)
+    expect(localMaisNovo(t('2026-01-01T00:00:00.000Z'), t('2026-01-01T00:00:00.000000+00:00'))).toBe(false);
+    expect(localMaisNovo(undefined, t('2026-01-01T00:00:00Z'))).toBe(false);
+    expect(localMaisNovo({}, t('2026-01-01T00:00:00Z'))).toBe(false);
+    expect(localMaisNovo(t('lixo'), t('2026-01-01T00:00:00Z'))).toBe(false);
+  });
+
+  it('pull não sobrescreve obra local mais nova mesmo com a fila vazia', async () => {
+    servidor.obras.push({ id: 'o1', titulo: 'servidor', atualizado_em: '2026-01-01T00:00:00Z' });
+    await db.obras.put({ ...obraBase, id: 'o1', titulo: 'local novo', criado_em: 'x', atualizado_em: '2026-01-05T00:00:00Z' });
+    await syncNow();
+    expect((await db.obras.get('o1'))?.titulo).toBe('local novo');
+  });
+
+  it('pull aplica a obra do servidor quando ela é mais nova', async () => {
+    servidor.obras.push({ id: 'o1', titulo: 'servidor', atualizado_em: '2026-01-05T00:00:00Z' });
+    await db.obras.put({ ...obraBase, id: 'o1', titulo: 'local velho', criado_em: 'x', atualizado_em: '2026-01-01T00:00:00Z' });
+    await syncNow();
+    expect((await db.obras.get('o1'))?.titulo).toBe('servidor');
+  });
+
+  it('envio adota o carimbo do servidor: relógio adiantado no aparelho não bloqueia edição de outro aparelho', async () => {
+    const obra = await createObra({ ...obraBase, titulo: 'A' }, false);
+    // aparelho com o relógio um ano adiantado
+    await db.obras.update(obra.id, { titulo: 'editado aqui', atualizado_em: '2027-12-01T00:00:00Z' });
+    await db.syncQueue.add({
+      entity: 'obras', op: 'update', recordId: obra.id,
+      payload: (await db.obras.get(obra.id))!, createdAt: new Date().toISOString(),
+    });
+    await syncNow();
+    const local = await db.obras.get(obra.id);
+    const noServidor = servidor.obras.find((o) => o.id === obra.id)!;
+    expect(local?.atualizado_em).toBe(noServidor.atualizado_em);
+
+    // outro aparelho edita depois (carimbo do servidor, mais novo)
+    const i = servidor.obras.findIndex((o) => o.id === obra.id);
+    servidor.obras[i] = { ...servidor.obras[i], titulo: 'outro aparelho', atualizado_em: agoraServidor() };
+    await syncNow();
+    expect((await db.obras.get(obra.id))?.titulo).toBe('outro aparelho');
+  });
+
+  it('não adota o carimbo do servidor se há edição mais nova do mesmo registro na fila', async () => {
+    const obra = await createObra({ ...obraBase, titulo: 'A' }, false);
+    // segunda mutação que falha (payload nulo) fica na fila depois da primeira
+    await db.obras.update(obra.id, { atualizado_em: '2027-12-01T00:00:00Z' });
+    await db.syncQueue.add({ entity: 'obras', op: 'update', recordId: obra.id, payload: null as never, createdAt: '9999' });
+    upsertsQueFalham = 0;
+    await syncNow();
+    expect((await db.obras.get(obra.id))?.atualizado_em).toBe('2027-12-01T00:00:00Z');
+  });
+});
+
+describe('fontes com pull incremental', () => {
+  it('fonte apagada no servidor some do local; fonte pendente fica', async () => {
+    servidor.fontes.push(
+      { id: 'a', obra_id: 'o', url: 'a', atualizado_em: '2026-01-01T00:00:00Z' },
+      { id: 'b', obra_id: 'o', url: 'b', atualizado_em: '2026-01-01T00:00:00Z' }
+    );
+    await syncNow();
+    await db.fontes.put({ ...fonteBase('o', 'p'), id: 'pend', criado_em: 'x' });
+    await db.syncQueue.add({ entity: 'fontes', op: 'insert', recordId: 'pend', payload: null as never, createdAt: 'x' });
+    servidor.fontes = servidor.fontes.filter((f) => f.id !== 'b');
+    await syncNow();
+    expect((await db.fontes.toCollection().primaryKeys()).sort()).toEqual(['a', 'pend']);
+  });
+
+  it('edição de ordem enviada volta com o carimbo do servidor e não é revertida pelo pull', async () => {
+    const obra = await createObra({ ...obraBase }, false);
+    const fonte = await createFonte({ ...fonteBase(obra.id, 'u'), ordem: 0 }, false);
+    await syncNow();
+    const { updateFonte } = await import('../db/repo');
+    await updateFonte(fonte.id, { ordem: 5 });
+    await esperar(async () => (await db.syncQueue.count()) === 0);
+    await syncNow();
+    expect((await db.fontes.get(fonte.id))?.ordem).toBe(5);
+    expect(servidor.fontes.find((f) => f.id === fonte.id)?.ordem).toBe(5);
+    expect((await db.fontes.get(fonte.id))?.atualizado_em).toBe(servidor.fontes.find((f) => f.id === fonte.id)?.atualizado_em);
+  });
+});
+
+describe('nova tentativa automática', () => {
+  it('envio que falha é reenviado sozinho, com espera crescente, e para ao dar certo', async () => {
+    configurarNovaTentativa([30, 60]);
+    upsertsQueFalham = 2;
+    await createObra({ ...obraBase, titulo: 'retry' }, false);
+
+    const r = await syncNow();
+    expect(r.ok).toBe(false);
+    expect(novaTentativaAgendada()).toBe(true);
+
+    // ninguém chama syncNow: a segunda falha e a terceira envia
+    const chegou = await esperar(async () => servidor.obras.length === 1 && (await db.syncQueue.count()) === 0, 3000);
+    expect(chegou).toBe(true);
+    await esperar(async () => !novaTentativaAgendada(), 1000);
+    expect(novaTentativaAgendada()).toBe(false);
+  });
+
+  it('offline não agenda nova tentativa (o evento online cuida)', async () => {
+    configurarNovaTentativa([30]);
+    vi.stubGlobal('navigator', { onLine: false });
+    try {
+      expect(await syncNow()).toEqual({ ok: false, error: 'offline' });
+      expect(novaTentativaAgendada()).toBe(false);
+    } finally {
+      vi.stubGlobal('navigator', { onLine: true });
+    }
   });
 });

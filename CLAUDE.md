@@ -34,8 +34,10 @@ plano (`src/sync/sync.ts`). Regras:
   `src/sync/sync.ts` e no tipo em `src/types/index.ts`. Sem isso o campo é
   descartado no envio (`sanitizarPayload`).
 - Tabela com pull incremental precisa da coluna `atualizado_em` mantida por
-  trigger (`set_atualizado_em`). `fontes` e `listas` não têm e fazem refresh
-  completo.
+  trigger `set_atualizado_em` (insert e update: o carimbo é sempre do servidor,
+  e o push copia o carimbo do servidor pro registro local). Só `listas` não tem
+  e faz refresh completo. O pull só sobrescreve a cópia local se ela não for
+  mais nova (last-write-wins, `localMaisNovo`).
 - Os nomes das tabelas do Dexie que espelham o Supabase (`reader_*`) precisam ser
   iguais aos do Supabase, porque o sync usa o nome da entidade direto.
 - Nunca apagar blocos antigos de `this.version(n)` em `src/db/localDb.ts`: o

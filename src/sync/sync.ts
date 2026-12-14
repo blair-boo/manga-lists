@@ -1,3 +1,4 @@
+import type { Table } from 'dexie';
 import { supabase } from '../lib/supabaseClient';
 import { db, getLastSyncedAt, setLastSyncedAt, verificarBancoLocal } from '../db/localDb';
 import { buscarTudoPaginado } from '../lib/paginacao';
@@ -90,6 +91,7 @@ const COLUNAS_FONTES = new Set<keyof Fonte>([
   'tipo_detectado',
   'tipo_manual',
   'ordem',
+  'atualizado_em',
 ]);
 
 const COLUNAS_READER_OBRAS = new Set<keyof ReaderObra>([
@@ -179,17 +181,47 @@ function sanitizarPayload(entity: SyncEntity, payload: Record<string, unknown>):
   return Object.fromEntries(Object.entries(payload).filter(([chave]) => colunas.has(chave)));
 }
 
-async function applyMutation(item: SyncQueueItem): Promise<void> {
+/**
+ * Envia uma mutação. Em insert/update devolve o `atualizado_em` que o SERVIDOR
+ * gravou (o trigger `set_atualizado_em` sobrescreve o valor enviado pelo
+ * cliente), ou null quando não há.
+ */
+async function applyMutation(item: SyncQueueItem): Promise<string | null> {
   const table = item.entity;
   if (item.op === 'delete') {
     const { error } = await supabase.from(table).delete().eq('id', item.recordId);
     if (error) throw error;
-    return;
+    return null;
   }
   // insert/update: local id já é o uuid definitivo, então upsert cobre os dois casos
   const payload = sanitizarPayload(table, item.payload as unknown as Record<string, unknown>);
-  const { error } = await supabase.from(table).upsert(payload);
+  const { data, error } = await supabase.from(table).upsert(payload).select('atualizado_em');
   if (error) throw error;
+  const linha = (data as { atualizado_em?: string | null }[] | null)?.[0];
+  return linha?.atualizado_em ?? null;
+}
+
+/**
+ * Tira a mutação enviada da fila e adota no registro local o `atualizado_em`
+ * do servidor. Sem isso o last-write-wins (localMaisNovo) compararia o relógio
+ * do aparelho com o do servidor: um aparelho com o relógio adiantado ficaria
+ * com um carimbo "do futuro" e ignoraria edições feitas em outro aparelho até
+ * o relógio real passar dele. Só adota quando não há mutação mais nova do mesmo
+ * registro na fila (essa vai ser enviada e adotar o carimbo dela).
+ */
+async function concluirMutacao(item: SyncQueueItem, carimboServidor: string | null): Promise<void> {
+  const tabela = db[item.entity] as unknown as Table<{ id: string; atualizado_em?: string }, string>;
+  await db.transaction('rw', [tabela, db.syncQueue], async () => {
+    if (item.id !== undefined) await db.syncQueue.delete(item.id);
+    if (!carimboServidor || item.op === 'delete') return;
+    const outras = await db.syncQueue
+      .where('recordId')
+      .equals(item.recordId)
+      .filter((m) => m.entity === item.entity)
+      .count();
+    if (outras > 0) return;
+    await tabela.update(item.recordId, { atualizado_em: carimboServidor });
+  });
 }
 
 /**
@@ -208,10 +240,8 @@ export async function pushPending(): Promise<{ falhas: number }> {
     const chave = `${item.entity}:${item.recordId}`;
     if (registrosComFalha.has(chave)) continue;
     try {
-      await applyMutation(item);
-      if (item.id !== undefined) {
-        await db.syncQueue.delete(item.id);
-      }
+      const carimboServidor = await applyMutation(item);
+      await concluirMutacao(item, carimboServidor);
     } catch (err) {
       console.warn('Falha ao sincronizar mutação pendente, tentando novamente depois', item, err);
       registrosComFalha.add(chave);
@@ -221,15 +251,37 @@ export async function pushPending(): Promise<{ falhas: number }> {
 }
 
 /**
+ * Last-write-wins: true quando a cópia local é estritamente mais nova que a do
+ * servidor, e aí o pull não a sobrescreve. Empate aplica o servidor (é o que
+ * deixa o Hard Sync corrigir uma linha local defasada com o mesmo carimbo).
+ * Sem carimbo de um dos lados (ex.: fonte gravada antes da migration 0027) ou
+ * carimbo ilegível, o servidor vence, como antes.
+ *
+ * Os dois carimbos vêm do relógio do servidor: o trigger `set_atualizado_em`
+ * grava o do servidor e concluirMutacao o copia pro local depois do envio. O
+ * carimbo gerado no aparelho só vale enquanto a edição está na fila, e nesse
+ * intervalo a guarda da fila já protege a linha.
+ */
+export function localMaisNovo(
+  local: { atualizado_em?: string | null } | undefined,
+  servidor: { atualizado_em?: string | null }
+): boolean {
+  if (!local?.atualizado_em || !servidor.atualizado_em) return false;
+  const tLocal = Date.parse(local.atualizado_em);
+  const tServidor = Date.parse(servidor.atualizado_em);
+  if (Number.isNaN(tLocal) || Number.isNaN(tServidor)) return false;
+  return tLocal > tServidor;
+}
+
+/**
  * Puxa de uma tabela as linhas alteradas no servidor desde a última sync
  * (incremental via `atualizado_em`). Só serve para tabelas que mantêm essa
- * coluna atualizada — em `obras` e nas três do Reader é um trigger no Postgres
- * (`set_atualizado_em`) que garante isso. `fontes` NÃO entra aqui: não tem a
- * coluna e o scraper a atualiza in-place, por isso tem o full refresh próprio.
+ * coluna atualizada pelo trigger `set_atualizado_em` no Postgres: `obras`,
+ * `fontes` (desde a migration 0027) e as três do Reader. `listas` não tem a
+ * coluna e segue no refresh completo de reconciliarTabela.
  */
-async function pullIncremental<T extends { id: string; atualizado_em: string }>(
-  entity: SyncEntity,
-  tabela: { bulkPut: (rows: T[]) => PromiseLike<unknown> }
+async function pullIncremental<T extends { id: string; atualizado_em?: string }>(
+  entity: SyncEntity
 ): Promise<void> {
   const since = await getLastSyncedAt(entity);
   const rows = await buscarTudoPaginado<T>((from, to) => {
@@ -238,20 +290,30 @@ async function pullIncremental<T extends { id: string; atualizado_em: string }>(
     return query as PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
   });
   if (rows.length > 0) {
-    // GUARDA: não sobrescrever linhas com edição local ainda não sincronizada
-    // (insert/update pendente na syncQueue). Sem isso, um pull que traz a versão
-    // velha do servidor engoliria uma edição que a usuária acabou de fazer e cujo
-    // push ainda não completou (offline, rede lenta) — a edição "sumiria". Mesmo
-    // raciocínio da guarda em reconciliarObrasDeletadas. O push envia a versão
-    // local depois, e o próximo pull a traz de volta com o timestamp novo.
-    const pendentes = await db.syncQueue.where('entity').equals(entity).toArray();
-    const protegidos = new Set(pendentes.filter((m) => m.op !== 'delete').map((m) => m.recordId));
-    const aAplicar = rows.filter((r) => !protegidos.has(r.id));
-    if (aAplicar.length > 0) await tabela.bulkPut(aAplicar);
+    const tabela = db[entity] as unknown as Table<T, string>;
+    // Fila e tabela na mesma transação: uma mutação enfileirada antes dela
+    // começar é sempre vista pela guarda.
+    await db.transaction('rw', [tabela, db.syncQueue], async () => {
+      // GUARDA: não sobrescrever linhas com edição local ainda não sincronizada
+      // (insert/update pendente na syncQueue). Sem isso, um pull que traz a versão
+      // velha do servidor engoliria uma edição que a usuária acabou de fazer e cujo
+      // push ainda não completou (offline, rede lenta) — a edição "sumiria". Mesmo
+      // raciocínio da guarda em reconciliarObrasDeletadas. O push envia a versão
+      // local depois, e o próximo pull a traz de volta com o timestamp novo.
+      const pendentes = await db.syncQueue.where('entity').equals(entity).toArray();
+      const protegidos = new Set(pendentes.filter((m) => m.op !== 'delete').map((m) => m.recordId));
+      // Segunda defesa (last-write-wins): mesmo com a fila já drenada, uma cópia
+      // do servidor mais velha que a local (ex.: outra aba puxou antes do envio
+      // terminar) não sobrescreve a local.
+      const locais = await tabela.bulkGet(rows.map((r) => r.id));
+      const aAplicar = rows.filter((r, i) => !protegidos.has(r.id) && !localMaisNovo(locais[i], r));
+      if (aAplicar.length > 0) await tabela.bulkPut(aAplicar);
+    });
     // Avança o watermark pelo maior atualizado_em de TODAS as linhas (inclusive as
     // puladas — a ordenação é asc), pra não re-buscá-las em loop. A linha protegida
     // se reconcilia quando o push dela passar e o pull seguinte a trouxer.
-    await setLastSyncedAt(entity, rows[rows.length - 1].atualizado_em);
+    const ultimo = rows[rows.length - 1].atualizado_em;
+    if (ultimo) await setLastSyncedAt(entity, ultimo);
   } else if (!since) {
     await setLastSyncedAt(entity, new Date(0).toISOString());
   }
@@ -259,7 +321,7 @@ async function pullIncremental<T extends { id: string; atualizado_em: string }>(
 
 /** Puxa obras alteradas no servidor desde a última sync (incremental via atualizado_em). */
 async function pullObras(): Promise<void> {
-  await pullIncremental<Obra>('obras', db.obras);
+  await pullIncremental<Obra>('obras');
 }
 
 /**
@@ -269,9 +331,9 @@ async function pullObras(): Promise<void> {
  * truncar silenciosamente — ver o comentário de buscarTudoPaginado.
  */
 async function pullReader(): Promise<void> {
-  await pullIncremental<ReaderObra>('reader_obras', db.reader_obras);
-  await pullIncremental<ReaderFonte>('reader_fontes', db.reader_fontes);
-  await pullIncremental<ReaderCapitulo>('reader_capitulos', db.reader_capitulos);
+  await pullIncremental<ReaderObra>('reader_obras');
+  await pullIncremental<ReaderFonte>('reader_fontes');
+  await pullIncremental<ReaderCapitulo>('reader_capitulos');
 }
 
 /**
@@ -331,29 +393,18 @@ async function reconciliarObrasDeletadas(): Promise<void> {
 }
 
 /**
- * Puxa fontes do servidor. A tabela `fontes` não tem coluna de atualização
- * (só `criado_em`), e o scraper atualiza `ultimo_capitulo_detectado` in-place
- * sem mudar essa data — então não dá pra fazer pull incremental confiável.
- * Full refresh a cada sync, paginado (ver buscarTudoPaginado — acima de ~1000
- * linhas uma busca sem paginação é truncada silenciosamente pelo Supabase, e
- * foi exatamente isso que fazia fontes recentes "sumirem": a tabela passou de
- * 1000 linhas e as mais novas ficavam de fora de toda sincronização).
+ * Puxa fontes do servidor. Incremental desde a migration 0027, que deu a
+ * `fontes` a coluna `atualizado_em` mantida por trigger (o scraper grava
+ * `ultimo_capitulo_detectado` in-place e o trigger carimba a linha sozinho).
+ * Antes era um refresh completo de ~1.800 linhas a cada ciclo.
  *
- * GUARDA (mesmo raciocínio de pullObras): fontes com insert/update pendente na
- * syncQueue mantêm a versão LOCAL em vez de serem sobrescritas pela varredura
- * do servidor. Sem isso, uma fonte recém-criada cujo push ainda não completou
- * neste ciclo (ex.: esta chamada de sync coincidiu com outra já em andamento,
- * cujo pushPending() rodou ANTES dessa fonte ser enfileirada — ver
- * reSyncPendente abaixo) desaparecia da tela assim que este pull "limpa e
- * repõe" a tabela inteira com a versão do servidor, que ainda não tem a fonte
- * nova — e como ela nunca chegou a ser salva de verdade, nem um F5 trazia de
- * volta.
+ * O incremental não enxerga linhas apagadas no servidor, então a remoção local
+ * vem de reconciliarLinhasDeletadas (só ids, com as mesmas guardas de pendência
+ * e de resposta vazia de reconciliarObrasDeletadas).
  */
 async function pullFontes(): Promise<void> {
-  const rows = await buscarTudoPaginado<Fonte>((from, to) =>
-    supabase.from('fontes').select('*').order('id', { ascending: true }).range(from, to)
-  );
-  await reconciliarTabela('fontes', db.fontes, rows);
+  await pullIncremental<Fonte>('fontes');
+  await reconciliarLinhasDeletadas('fontes', db.fontes);
 }
 
 /**
@@ -368,7 +419,7 @@ async function pullFontes(): Promise<void> {
  * enfileirada antes dela começar é sempre vista.
  */
 async function reconciliarTabela<T extends { id: string }>(
-  entity: 'fontes' | 'listas',
+  entity: 'listas',
   tabela: {
     bulkPut: (rows: T[]) => PromiseLike<unknown>;
     bulkDelete: (ids: string[]) => PromiseLike<unknown>;
@@ -451,16 +502,17 @@ async function executarCicloSync(): Promise<{ ok: boolean; error?: unknown }> {
 type EntidadeReader = 'reader_obras' | 'reader_fontes' | 'reader_capitulos';
 
 /**
- * Remove localmente linhas de uma tabela do Reader que não existem mais no
- * servidor. O pull incremental nunca vê linhas apagadas (só obras tinham essa
- * reconciliação), então um capítulo/fonte apagado direto no servidor ficaria
- * como "fantasma" local para sempre. Mesmas guardas de reconciliarObrasDeletadas:
+ * Remove localmente linhas de uma tabela incremental que não existem mais no
+ * servidor. O pull incremental nunca vê linhas apagadas, então uma fonte ou um
+ * capítulo apagado direto no servidor (ou em outro aparelho) ficaria como
+ * "fantasma" local para sempre. Mesmas guardas de reconciliarObrasDeletadas:
  * falha ou resposta vazia não apaga nada, e ids com insert/update pendente na
- * syncQueue são preservados. Só roda no Hard Sync (custo extra de buscar todos
- * os ids não vale pagar a cada 5 min).
+ * syncQueue são preservados. Fontes rodam a cada ciclo (eram removidas pelo
+ * antigo refresh completo); as tabelas do Reader só no Hard Sync (custo extra
+ * de buscar todos os ids não vale pagar a cada 5 min).
  */
-async function reconciliarReaderDeletadas(
-  entity: EntidadeReader,
+async function reconciliarLinhasDeletadas(
+  entity: 'fontes' | EntidadeReader,
   tabela: {
     bulkDelete: (ids: string[]) => PromiseLike<unknown>;
     toCollection: () => { primaryKeys: () => PromiseLike<unknown[]> };
@@ -488,8 +540,8 @@ async function reconciliarReaderDeletadas(
   if (remover.length > 0) await tabela.bulkDelete(remover);
 }
 
-// Tabelas com pull incremental (watermark em meta). fontes/listas já são full refresh.
-const ENTIDADES_INCREMENTAIS: SyncEntity[] = ['obras', 'reader_obras', 'reader_fontes', 'reader_capitulos'];
+// Tabelas com pull incremental (watermark em meta). listas é refresh completo.
+const ENTIDADES_INCREMENTAIS: SyncEntity[] = ['obras', 'fontes', 'reader_obras', 'reader_fontes', 'reader_capitulos'];
 
 // Teto de duração de um ciclo. Sem ele, uma chamada que nunca responde (rede
 // que cai no meio, aba em segundo plano no iOS) deixava syncEmAndamento preso
@@ -512,8 +564,70 @@ export function comLimiteDeTempo(
   });
 }
 
+type ResultadoSync = { ok: boolean; error?: unknown };
+
+/**
+ * Nova tentativa automática quando um ciclo falha (envio recusado, rede que
+ * caiu no meio, tempo esgotado). Antes a próxima chance era só o intervalo de
+ * 5 min do SyncContext ou outra escrita local. Espera cresce a cada falha
+ * seguida e zera no primeiro ciclo ok. Offline e aba escondida não agendam:
+ * os eventos `online` e `visibilitychange` do SyncContext já disparam o sync.
+ */
+const ATRASOS_NOVA_TENTATIVA_PADRAO_MS = [15_000, 30_000, 60_000, 120_000, 300_000];
+let atrasosNovaTentativaMs = ATRASOS_NOVA_TENTATIVA_PADRAO_MS;
+let falhasSeguidas = 0;
+let timerNovaTentativa: ReturnType<typeof setTimeout> | null = null;
+
+function cancelarNovaTentativa(): void {
+  if (timerNovaTentativa) clearTimeout(timerNovaTentativa);
+  timerNovaTentativa = null;
+}
+
+function agendarNovaTentativa(resultado: ResultadoSync): void {
+  if (resultado.ok) {
+    falhasSeguidas = 0;
+    cancelarNovaTentativa();
+    return;
+  }
+  if (resultado.error === 'offline' || resultado.error === 'hidden') return;
+  const atraso = atrasosNovaTentativaMs[Math.min(falhasSeguidas, atrasosNovaTentativaMs.length - 1)];
+  falhasSeguidas++;
+  cancelarNovaTentativa();
+  timerNovaTentativa = setTimeout(() => {
+    timerNovaTentativa = null;
+    void syncNow();
+  }, atraso);
+}
+
+/** Só para testes: troca os atrasos da nova tentativa e zera o estado. */
+export function configurarNovaTentativa(atrasosMs: number[] = ATRASOS_NOVA_TENTATIVA_PADRAO_MS): void {
+  atrasosNovaTentativaMs = atrasosMs;
+  falhasSeguidas = 0;
+  cancelarNovaTentativa();
+}
+
+/** Há uma nova tentativa agendada? (usado em testes) */
+export function novaTentativaAgendada(): boolean {
+  return timerNovaTentativa !== null;
+}
+
+// Quem quer saber de TODO ciclo concluído, inclusive os disparados pela nova
+// tentativa automática (o SyncContext usa pra atualizar "Synced at" e o erro).
+const ouvintesCiclo = new Set<(resultado: ResultadoSync) => void>();
+
+export function aoConcluirCiclo(ouvinte: (resultado: ResultadoSync) => void): () => void {
+  ouvintesCiclo.add(ouvinte);
+  return () => {
+    ouvintesCiclo.delete(ouvinte);
+  };
+}
+
 function iniciarCiclo(): Promise<{ ok: boolean; error?: unknown }> {
-  const execucao = comLimiteDeTempo(executarCicloSync()).finally(() => {
+  const execucao = comLimiteDeTempo(executarCicloSync()).then((resultado) => {
+    agendarNovaTentativa(resultado);
+    for (const ouvinte of ouvintesCiclo) ouvinte(resultado);
+    return resultado;
+  }).finally(() => {
     syncEmAndamento = null;
     if (reSyncPendente && isOnline() && abaVisivel()) {
       reSyncPendente = false;
@@ -545,6 +659,11 @@ export function syncNow(): Promise<{ ok: boolean; error?: unknown }> {
   return syncEmAndamento;
 }
 
+/** Resolve quando não há ciclo rodando, inclusive o re-sync encadeado. */
+export async function esperarSyncOcioso(): Promise<void> {
+  while (syncEmAndamento) await syncEmAndamento;
+}
+
 /**
  * Hard Sync: zera os watermarks do pull incremental e roda um ciclo completo,
  * re-baixando tudo do servidor, e depois remove do Reader local o que foi
@@ -557,15 +676,15 @@ export async function hardSync(): Promise<{ ok: boolean; error?: unknown }> {
   if (!isOnline()) return { ok: false, error: 'offline' };
   // Espera ciclos em andamento (inclusive o re-sync encadeado): um ciclo que já
   // leu o watermark antes de ele ser zerado faria um pull só incremental.
-  while (syncEmAndamento) await syncEmAndamento;
+  await esperarSyncOcioso();
   await db.meta.bulkDelete(ENTIDADES_INCREMENTAIS.map((e) => `lastSyncedAt:${e}`));
   const resultado = await syncNow();
   // A reconciliação roda mesmo com ciclo parcial (ex.: pendência que não
   // enviou): ela só remove ids ausentes do servidor e tem guardas próprias.
   try {
-    await reconciliarReaderDeletadas('reader_obras', db.reader_obras);
-    await reconciliarReaderDeletadas('reader_fontes', db.reader_fontes);
-    await reconciliarReaderDeletadas('reader_capitulos', db.reader_capitulos);
+    await reconciliarLinhasDeletadas('reader_obras', db.reader_obras);
+    await reconciliarLinhasDeletadas('reader_fontes', db.reader_fontes);
+    await reconciliarLinhasDeletadas('reader_capitulos', db.reader_capitulos);
   } catch (error) {
     console.error('Erro ao reconciliar linhas apagadas do Reader', error);
     return resultado.ok ? { ok: false, error } : resultado;
