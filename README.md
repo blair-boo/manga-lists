@@ -96,6 +96,16 @@ Se o nome do repositório for diferente de `manga-lists`, ajuste a constante
 
 Também dá pra disparar manualmente em **Actions → Scraper de capítulos → Run workflow**.
 
+**Links diretos pelas scans do comix (`scraper/fontes_comix.py`):** em
+Settings > Sources, a opção "Only the sites comix lists for each work" do Find
+new sources lê a página de cada obra no comix, pega os nomes das scans que
+publicam a obra e busca a obra só no site de cada scan, cadastrando o link
+direto como fonte. O mapa "scan → site" fica na tabela `grupos_scan`
+(migration `0028_grupos_scan.sql`, rodar antes de usar) e é editado na lista
+"Comix scan groups" da mesma tela: o scraper liga sozinho as scans cujo nome
+bate com um site aprovado, e as outras esperam você preencher o domínio ou
+marcar Ignore. Rode a busca de novo depois de preencher.
+
 **Novel Updates (`scraper/novelupdates.py`):** casa cada obra com sua página no
 novelupdates.com pra guardar o link canônico e enriquecer os Alternative titles.
 O fetch é por Chromium real via Playwright (`scraper/nu_browser.py`); o slug do NU

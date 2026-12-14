@@ -8,6 +8,9 @@ Opções por env (vindas do botão em Settings > Sources):
   FONTES_TIPOS         'manga' | 'novel' | vazio (todas)
   FONTES_WEB_DOMINIOS  'somente' | 'excluir' | vazio. Refere-se aos domínios
                        aprovados que não têm scraper de biblioteca (sem adaptador).
+  FONTES_ORIGEM        'comix' | vazio. 'comix' busca cada obra só nos sites das
+                       scans que a página dela no comix lista (ver fontes_comix.py);
+                       FONTES_WEB_DOMINIOS é ignorado nesse modo.
 
 Status de cada fonte decidido pelo score de título (rapidfuzz) com os limiares de
 `configuracoes_scraper` (chave 'match_titulo' -> 'buscar_novas_fontes').
@@ -147,6 +150,15 @@ def parse_tipos(valor: str | None) -> set[str] | None:
     """
     tipos = {t.strip().lower() for t in (valor or "").split(",")} & {"manga", "novel"}
     return tipos if tipos and len(tipos) < 2 else None
+
+
+ORIGEM_COMIX = "comix"
+
+
+def parse_origem(valor: str | None) -> str | None:
+    """`FONTES_ORIGEM`: 'comix' | vazio (busca em todos os sites aprovados + web)."""
+    v = (valor or "").strip().lower()
+    return v if v == ORIGEM_COMIX else None
 
 
 def parse_modo_web(valor: str | None) -> str | None:
@@ -343,6 +355,18 @@ def main():
     tipos = parse_tipos(os.environ.get("FONTES_TIPOS"))
     modo_web = parse_modo_web(os.environ.get("FONTES_WEB_DOMINIOS"))
     try:
+        if parse_origem(os.environ.get("FONTES_ORIGEM")) == ORIGEM_COMIX:
+            from fontes_comix import executar_via_comix  # import tardio: fontes_comix importa este módulo
+
+            resumo = executar_via_comix(supabase, tipos)
+            finalizar_run(
+                supabase,
+                run_id,
+                "concluido",
+                f"{resumo['fontes_novas']} nova(s) fonte(s) encontrada(s) pelas scans do comix",
+                resumo=resumo,
+            )
+            return
         quantidade = executar(supabase, tipos, modo_web)
         finalizar_run(
             supabase,

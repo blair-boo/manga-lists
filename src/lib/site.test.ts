@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campoPorDominio, colunaCsvDaFonte, deriveSite, dominioDeUrl, tituloNoSite } from './site';
+import { campoPorDominio, colunaCsvDaFonte, deriveSite, dominioDeUrl, normalizarDominioScan, tituloNoSite } from './site';
 
 describe('dominioDeUrl', () => {
   it('extrai o host de uma URL válida', () => {
@@ -87,5 +87,18 @@ describe('colunaCsvDaFonte', () => {
 
   it('não confunde subdomínio de terceiro com o domínio oficial (só sufixo exato bate)', () => {
     expect(colunaCsvDaFonte('https://notmanta.net/series/foo')).toBe('sources');
+  });
+});
+
+describe('normalizarDominioScan', () => {
+  it('aceita domínio puro ou URL e devolve o domínio sem www', () => {
+    expect(normalizarDominioScan('templetoons.com')).toBe('templetoons.com');
+    expect(normalizarDominioScan(' https://www.TempleToons.com/comic/x ')).toBe('templetoons.com');
+  });
+
+  it('vazio ou texto sem ponto vira null', () => {
+    expect(normalizarDominioScan('')).toBeNull();
+    expect(normalizarDominioScan('   ')).toBeNull();
+    expect(normalizarDominioScan('lehzin')).toBeNull();
   });
 });

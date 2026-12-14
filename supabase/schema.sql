@@ -135,6 +135,20 @@ create table conciliacao_pendentes (
 
 create index idx_conciliacao_pendentes_status on conciliacao_pendentes(status_aprovacao);
 
+-- Mapa "scan do comix -> domínio" (migration 0028). O comix lista as scans de
+-- cada obra só pelo nome; o modo comix do discover_fontes.py busca a obra no
+-- domínio da scan e cadastra o link direto como fonte.
+create table grupos_scan (
+    id uuid primary key default gen_random_uuid(),
+    nome text not null unique,
+    dominio text,
+    dominio_automatico boolean not null default false,
+    ignorar boolean not null default false,
+    obras integer not null default 0,
+    visto_em timestamptz,
+    criado_em timestamptz not null default now()
+);
+
 -- Pares (obra, url) rejeitados na fila do Modo 3: não sugere de novo o mesmo
 -- candidato pra mesma obra numa importação futura.
 create table conciliacao_blacklist (
@@ -368,6 +382,11 @@ create policy "authenticated_full_access_conciliacao_pendentes" on conciliacao_p
 alter table conciliacao_blacklist enable row level security;
 
 create policy "authenticated_full_access_conciliacao_blacklist" on conciliacao_blacklist
+    for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+
+alter table grupos_scan enable row level security;
+
+create policy "authenticated_full_access_grupos_scan" on grupos_scan
     for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
 
 alter table reader_obras enable row level security;

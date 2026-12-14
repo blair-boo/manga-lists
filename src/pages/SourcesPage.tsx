@@ -11,6 +11,7 @@ import { DominiosSemAdaptador } from '../components/DominiosSemAdaptador';
 import { FilaAprovacoes } from '../components/FilaAprovacoes';
 import { AvisosBuscaFontes } from '../components/AvisosBuscaFontes';
 import { ListaDominiosBloqueados } from '../components/ListaDominiosBloqueados';
+import { GruposScanComix } from '../components/GruposScanComix';
 import { FilaTipoDivergente } from '../components/FilaTipoDivergente';
 import { ConfigMatchTitulo } from '../components/ConfigMatchTitulo';
 import { IconeMatchSettings } from '../components/Icones';
@@ -39,6 +40,7 @@ function SecaoSearchSources({ sitesSuportados }: { sitesSuportados: string[] }) 
   const [buscarMangas, setBuscarMangas] = useState(false);
   const [buscarNovels, setBuscarNovels] = useState(false);
   const [modoWeb, setModoWeb] = useState<ModoWeb>('');
+  const [viaComix, setViaComix] = useState(false);
   const { run, rodando, travada, carregando, erro, recarregar } = useScraperRun('fontes');
 
   // Só inicia/para manualmente por este botão (o workflow no GitHub não tem
@@ -54,13 +56,17 @@ function SecaoSearchSources({ sitesSuportados }: { sitesSuportados: string[] }) 
         } else {
           if (travada && run) await pararScraperManualmente('fontes', run.id).catch(() => {});
           const tipos = buscarMangas === buscarNovels ? '' : buscarMangas ? 'manga' : 'novel';
-          await controlarScraper('fontes', 'start', { tipos, web_dominios: modoWeb });
+          await controlarScraper('fontes', 'start', {
+            tipos,
+            web_dominios: viaComix ? '' : modoWeb,
+            origem: viaComix ? 'comix' : '',
+          });
         }
         await recarregar();
       } catch (err) {
         throw new Error(mensagemErroAcao(err));
       }
-    }, [rodando, travada, run, recarregar, buscarMangas, buscarNovels, modoWeb])
+    }, [rodando, travada, run, recarregar, buscarMangas, buscarNovels, modoWeb, viaComix])
   );
 
   return (
@@ -83,6 +89,15 @@ function SecaoSearchSources({ sitesSuportados }: { sitesSuportados: string[] }) 
       </fieldset>
 
       <fieldset className="scraper-opcoes" disabled={rodando || acionando}>
+        <legend>Where to search</legend>
+        <label>
+          <input type="checkbox" checked={viaComix} onChange={(e) => setViaComix(e.target.checked)} /> Only the sites
+          comix lists for each work (reads the scan groups on each comix page and adds the direct link on each group's
+          site)
+        </label>
+      </fieldset>
+
+      <fieldset className="scraper-opcoes" disabled={rodando || acionando || viaComix}>
         <legend>Web search domains (none selected = any domain)</legend>
         <label>
           <input
@@ -113,6 +128,7 @@ function SecaoSearchSources({ sitesSuportados }: { sitesSuportados: string[] }) 
       <StatusExecucaoScraper run={run} carregando={carregando} erro={erro} />
 
       <FilaAprovacoes titulo="New sources" escopo="novas" sitesSuportados={sitesSuportados} comBlacklist />
+      <GruposScanComix sitesSuportados={sitesSuportados} />
       <ListaDominiosBloqueados />
     </section>
   );
