@@ -65,3 +65,45 @@ export async function setLastSyncedAt(entity: string, iso: string): Promise<void
 export async function enqueueMutation(item: Omit<SyncQueueItem, 'id' | 'createdAt'>): Promise<void> {
   await db.syncQueue.add({ ...item, createdAt: new Date().toISOString() });
 }
+
+// Tempo máximo de uma leitura trivial do IndexedDB antes de considerar a
+// conexão travada. Uma leitura de uma linha leva milissegundos.
+const TEMPO_MAXIMO_LEITURA_LOCAL_MS = 4_000;
+
+async function leituraRespondeu(): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), TEMPO_MAXIMO_LEITURA_LOCAL_MS);
+  });
+  try {
+    return await Promise.race([db.meta.get('saude').then(() => true), limite]);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Confere se o IndexedDB ainda responde e, se não, fecha e reabre a conexão.
+ *
+ * No iOS, quando o app vai pro fundo (ex.: troca pra aba do comix.to pra usar o
+ * bookmarklet), o Safari pode derrubar ou congelar a conexão com o IndexedDB.
+ * Na volta, toda leitura/escrita do Dexie fica pendurada sem erro: o sync fica
+ * em "Syncing…" pra sempre, salvar fica em "Saving…" e as listas não carregam.
+ * Reabrir a conexão resolve quando a causa é a conexão perdida. Se ainda assim
+ * não responder, outra aba do app provavelmente está segurando uma transação
+ * (aba congelada no fundo) e só fechar essa aba resolve: devolve false.
+ */
+export async function verificarBancoLocal(): Promise<boolean> {
+  if (await leituraRespondeu()) return true;
+  console.warn('IndexedDB não respondeu, reabrindo a conexão');
+  try {
+    db.close();
+    await db.open();
+  } catch (err) {
+    console.error('Falha ao reabrir o IndexedDB', err);
+    return false;
+  }
+  return leituraRespondeu();
+}

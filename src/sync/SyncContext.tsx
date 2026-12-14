@@ -26,7 +26,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         if (result.ok) {
           setLastSyncAt(new Date());
           setLastError(null);
-        } else if (result.error !== 'offline' && result.error !== 'already-syncing') {
+        } else if (result.error !== 'offline' && result.error !== 'hidden' && result.error !== 'already-syncing') {
           setLastError(result.error);
         }
       })
@@ -39,8 +39,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       runSync();
     };
     const handleOffline = () => setOnline(false);
+    // Aba escondida não sincroniza (ver abaVisivel em sync.ts); ao voltar pro
+    // app (ex.: depois de usar o bookmarklet no comix.to), sincroniza na hora.
+    const handleVisibilidade = () => {
+      if (document.visibilityState === 'visible') runSync();
+    };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    document.addEventListener('visibilitychange', handleVisibilidade);
 
     runSync();
     const interval = setInterval(runSync, SYNC_INTERVAL_MS);
@@ -48,6 +54,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibilidade);
       clearInterval(interval);
     };
   }, [runSync]);

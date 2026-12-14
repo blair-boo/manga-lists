@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/localDb';
+import { db, verificarBancoLocal } from '../db/localDb';
+import { ERRO_BANCO_LOCAL_TRAVADO } from '../sync/sync';
 import { criarObraComFontes, updateFonte, updateObra, type NovaObra } from '../db/repo';
 import { salvarCamposObra } from '../lib/salvarObra';
 import { adicionarFonteNaObra } from '../lib/adicionarFonte';
@@ -289,8 +290,15 @@ export function ImportarComixPage() {
   const nadaMarcado =
     camposEscalaresAceitos === 0 && altSelecionados.size === 0 && !aceitarFonte && !(criandoNova && comixObra);
 
-  const { executar: executarConfirmar, executando: salvando } = useAsyncAction(async () => {
+  const {
+    executar: executarConfirmar,
+    executando: salvando,
+    erro: erroConfirmar,
+  } = useAsyncAction(async () => {
     if (!comixObra) return;
+    // Banco local travado (comum no iOS depois de ir e voltar do comix.to):
+    // avisa em vez de deixar o botão em "Saving…" pra sempre.
+    if (!(await verificarBancoLocal())) throw new Error(ERRO_BANCO_LOCAL_TRAVADO);
 
     const tituloFinal = criandoNova ? comixObra.titulo : acaoTitulo === 'usarComix' ? comixObra.titulo : obraAlvo!.titulo;
     const tipoFinal =
@@ -889,6 +897,7 @@ export function ImportarComixPage() {
               <button type="button" disabled={nadaMarcado || salvando} onClick={() => void executarConfirmar()}>
                 {salvando ? 'Saving…' : 'Confirm'}
               </button>
+              {erroConfirmar && <p className="importar-erro">Could not save: {erroConfirmar}</p>}
             </>
           )}
         </>

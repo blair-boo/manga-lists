@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
-import { db, getLastSyncedAt, setLastSyncedAt } from '../db/localDb';
+import { db, getLastSyncedAt, setLastSyncedAt, verificarBancoLocal } from '../db/localDb';
 import { buscarTudoPaginado } from '../lib/paginacao';
 import type {
   Fonte,
@@ -15,6 +15,21 @@ import type {
 export function isOnline(): boolean {
   return typeof navigator === 'undefined' ? true : navigator.onLine;
 }
+
+/**
+ * Aba em segundo plano não sincroniza. O bookmarklet do comix.to abre o app na
+ * própria aba do comix, então cada importação deixa mais uma aba do app aberta,
+ * e todas sincronizavam ao mesmo tempo (seis ciclos paralelos nos logs). Uma
+ * dessas abas congelada pelo iOS no meio de uma transação de escrita trava o
+ * IndexedDB das outras. A aba que volta a ficar visível sincroniza na hora
+ * (SyncContext escuta visibilitychange).
+ */
+export function abaVisivel(): boolean {
+  return typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
+}
+
+export const ERRO_BANCO_LOCAL_TRAVADO =
+  'Local database is not responding. Close other tabs of the app and reload this page.';
 
 /**
  * Colunas reais de cada tabela, usadas pra sanitizar o payload antes do
@@ -357,7 +372,7 @@ async function reconciliarTabela<T extends { id: string }>(
   tabela: {
     bulkPut: (rows: T[]) => PromiseLike<unknown>;
     bulkDelete: (ids: string[]) => PromiseLike<unknown>;
-    toCollection: () => { primaryKeys: () => PromiseLike<unknown[]> };
+    toArray: () => PromiseLike<unknown[]>;
   },
   rows: T[]
 ): Promise<void> {
@@ -368,14 +383,30 @@ async function reconciliarTabela<T extends { id: string }>(
     const pendentes = await db.syncQueue.where('entity').equals(entity).toArray();
     const protegidos = new Set(pendentes.filter((m) => m.op !== 'delete').map((m) => m.recordId));
 
-    const aAplicar = rows.filter((r) => !protegidos.has(r.id));
+    // Só regrava o que mudou. Antes regravava a tabela inteira (1.800 fontes) a
+    // cada ciclo, em cada aba aberta, segurando a syncQueue esse tempo todo; uma
+    // aba congelada no meio disso travava as escritas das outras.
+    const locais = new Map(((await tabela.toArray()) as T[]).map((r) => [r.id, r]));
+    const aAplicar = rows.filter((r) => !protegidos.has(r.id) && !mesmoRegistro(locais.get(r.id), r));
     if (aAplicar.length > 0) await tabela.bulkPut(aAplicar);
 
     if (rows.length === 0) return;
-    const idsLocais = (await tabela.toCollection().primaryKeys()) as string[];
+    const idsLocais = [...locais.keys()];
     const remover = idsLocais.filter((id) => !idsServidor.has(id) && !protegidos.has(id));
     if (remover.length > 0) await tabela.bulkDelete(remover);
   });
+}
+
+/** Compara dois registros campo a campo, sem depender da ordem das chaves. */
+export function mesmoRegistro(local: object | undefined, servidor: object): boolean {
+  if (!local) return false;
+  const a = local as Record<string, unknown>;
+  const b = servidor as Record<string, unknown>;
+  const chaves = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const chave of chaves) {
+    if (JSON.stringify(a[chave]) !== JSON.stringify(b[chave])) return false;
+  }
+  return true;
 }
 
 async function pullListas(): Promise<void> {
@@ -398,6 +429,10 @@ let reSyncPendente = false;
 
 async function executarCicloSync(): Promise<{ ok: boolean; error?: unknown }> {
   try {
+    // Sem isso, um IndexedDB travado (conexão perdida no iOS ou outra aba
+    // segurando uma transação) deixava o ciclo pendurado até o teto de 90 s,
+    // e o seguinte de novo, sem nunca dizer o motivo.
+    if (!(await verificarBancoLocal())) return { ok: false, error: ERRO_BANCO_LOCAL_TRAVADO };
     const { falhas } = await pushPending();
     await pullObras();
     await reconciliarObrasDeletadas();
@@ -480,7 +515,7 @@ export function comLimiteDeTempo(
 function iniciarCiclo(): Promise<{ ok: boolean; error?: unknown }> {
   const execucao = comLimiteDeTempo(executarCicloSync()).finally(() => {
     syncEmAndamento = null;
-    if (reSyncPendente && isOnline()) {
+    if (reSyncPendente && isOnline() && abaVisivel()) {
       reSyncPendente = false;
       syncEmAndamento = iniciarCiclo();
     }
@@ -504,6 +539,7 @@ export function syncNow(): Promise<{ ok: boolean; error?: unknown }> {
     return syncEmAndamento;
   }
   if (!isOnline()) return Promise.resolve({ ok: false, error: 'offline' });
+  if (!abaVisivel()) return Promise.resolve({ ok: false, error: 'hidden' });
 
   syncEmAndamento = iniciarCiclo();
   return syncEmAndamento;
