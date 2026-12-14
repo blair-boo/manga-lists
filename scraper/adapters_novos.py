@@ -956,6 +956,37 @@ def _catalogo_ativo() -> bool:
     return bool(valor) and valor.strip().lower() in ("1", "true", "yes", "on")
 
 
+_CHAVES_NOME_GRUPO = ("name", "title")
+_CHAVES_ANINHADAS_GRUPO = ("scanlation_group", "scanlationGroup", "group", "team")
+
+
+def _coletar_nomes_grupo(valor, nomes: list[str], profundidade: int = 0) -> None:
+    """Junta em `nomes` (sem repetir, na ordem) o `name`/`title` de cada objeto de scan achado em `valor`."""
+    if profundidade > 6:
+        return
+    if isinstance(valor, list):
+        for item in valor:
+            _coletar_nomes_grupo(item, nomes, profundidade + 1)
+        return
+    if not isinstance(valor, dict):
+        return
+    for chave in _CHAVES_ANINHADAS_GRUPO:
+        if isinstance(valor.get(chave), dict):
+            _coletar_nomes_grupo(valor[chave], nomes, profundidade + 1)
+            return
+    for chave in _CHAVES_NOME_GRUPO:
+        nome = valor.get(chave)
+        if isinstance(nome, str) and nome.strip():
+            nome = " ".join(nome.split())
+            if nome not in nomes:
+                nomes.append(nome)
+            return
+    # Envelope (ex.: {"items": [...]}, {"data": {...}}, {"pages": [...]}): desce nos valores.
+    for v in valor.values():
+        if isinstance(v, (list, dict)):
+            _coletar_nomes_grupo(v, nomes, profundidade + 1)
+
+
 def _sem_espacos(s: str) -> str:
     return "".join(s.split())
 
@@ -1250,6 +1281,44 @@ class ComixAdapter(SourceAdapter):
             ultimo_capitulo=numero,
             link_capitulo=self._absoluta(raw.url, detalhe.get("latestChapterUrl")),
         )
+
+    # --- scans que publicam a obra -----------------------------------------
+
+    def grupos_scan(self, raw: RawContent) -> list[str] | None:
+        """
+        Nomes das scans que publicam a obra, como o comix mostra na página
+        (ex.: ['Lehzin', 'The Blank', 'Temple Scan']). Vem da chave
+        `["manga","groups","<hid>"]` do `#initial-data` (HANDOUT_SCRAPER_COMIX,
+        seção 9). O comix só dá o nome, sem link pro site da scan.
+
+        O formato interno dessa chave não foi visto com dados (a fixture tem
+        `{}`), então a leitura é estrutural: qualquer objeto com `name`/`title`
+        texto dentro dela conta como scan, esteja numa lista, em `items`/`data`
+        ou aninhado em `scanlation_group`/`group`. Lista vazia = obra sem scans
+        listadas; None = página sem `#initial-data` (bloqueio, layout novo).
+        """
+        if raw.status != "ok" or not raw.text:
+            return None
+        dados = self._initial_data(raw.text)
+        if dados is None:
+            return None
+        queries = dados.get("queries")
+        if not isinstance(queries, dict):
+            return None
+
+        hid = self._hid_da_url(raw.url)
+        blocos = []
+        if hid:
+            alvo = queries.get(json.dumps(["manga", "groups", hid], separators=(",", ":")))
+            if alvo is not None:
+                blocos.append(alvo)
+        if not blocos:
+            blocos = [v for k, v in queries.items() if _sem_espacos(k).startswith('["manga","groups"')]
+
+        nomes: list[str] = []
+        for bloco in blocos:
+            _coletar_nomes_grupo(bloco, nomes)
+        return nomes
 
     # --- catálogo / busca ---------------------------------------------------
 

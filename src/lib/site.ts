@@ -16,6 +16,19 @@ export function dominioDeUrl(url: string): string {
 }
 
 /**
+ * Normaliza o que a usuária digitou como site da scan ("https://www.x.com/abc"
+ * ou "x.com") pro domínio puro ("x.com"). Vazio, ou texto que não é domínio
+ * (sem ponto, ex.: "lehzin"), vira null.
+ */
+export function normalizarDominioScan(valor: string): string | null {
+  const limpo = valor.trim();
+  if (!limpo) return null;
+  const comEsquema = /^https?:\/\//i.test(limpo) ? limpo : `https://${limpo}`;
+  const dominio = dominioDeUrl(comEsquema);
+  return dominio.includes('.') ? dominio : null;
+}
+
+/**
  * Domínios de catálogo que têm campo dedicado em `obras` (não são "fontes" de
  * leitura — Bloco B0/handout de links). Usado pelo Modo 3 da importação CSV
  * (Conciliação de sites relacionados) pra decidir se um link aprovado grava

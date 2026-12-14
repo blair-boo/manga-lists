@@ -873,3 +873,25 @@
     height: 24px;
   }
 }
+
+/* Scans do comix (GruposScanComix): nome, contagem e campo de domínio na mesma linha. */
+.grupo-scan-nome {
+  font-weight: 600;
+}
+
+.grupo-scan-dominio {
+  min-width: 0;
+  width: 180px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+
+.grupo-scan-ignorar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}

@@ -1,11 +1,11 @@
 import { supabase } from './supabaseClient';
 import { buscarTudoPaginado } from './paginacao';
 import { controlarScraper } from './scraperControl';
-import { dominioDeUrl } from './site';
+import { dominioDeUrl, normalizarDominioScan } from './site';
 
 // Movida pra ./site (módulo puro, testável sem puxar o cliente Supabase);
 // re-exportada aqui pra manter os imports existentes válidos.
-export { dominioDeUrl };
+export { dominioDeUrl, normalizarDominioScan };
 
 // --- Blacklist de domínios (dominios_bloqueados) ---------------------------
 // Escreve/lê direto no Supabase (fora do Dexie/sync) — essas tabelas de
@@ -46,6 +46,37 @@ export async function adicionarDominioBloqueado(dominio: string, motivo?: string
 
 export async function removerDominioBloqueado(dominio: string): Promise<void> {
   const { error } = await supabase.from('dominios_bloqueados').delete().eq('dominio', dominio);
+  if (error) throw error;
+}
+
+// --- Scans do comix (grupos_scan) -------------------------------------------
+// O comix lista as scans de cada obra só pelo nome. O modo comix do "Find new
+// sources" grava cada nome aqui; com o domínio preenchido, ele busca a obra
+// nesse site e cadastra o link direto como fonte.
+
+export interface GrupoScan {
+  id: string;
+  nome: string;
+  dominio: string | null;
+  dominio_automatico: boolean;
+  ignorar: boolean;
+  obras: number;
+  visto_em: string | null;
+}
+
+export async function listarGruposScan(): Promise<GrupoScan[]> {
+  return buscarTudoPaginado<GrupoScan>((from, to) =>
+    supabase.from('grupos_scan').select('*').order('nome', { ascending: true }).range(from, to)
+  );
+}
+
+export async function salvarGrupoScan(
+  id: string,
+  alteracao: { dominio?: string | null; ignorar?: boolean }
+): Promise<void> {
+  const payload: Record<string, unknown> = { ...alteracao };
+  if ('dominio' in alteracao) payload.dominio_automatico = false;
+  const { error } = await supabase.from('grupos_scan').update(payload).eq('id', id);
   if (error) throw error;
 }
 
