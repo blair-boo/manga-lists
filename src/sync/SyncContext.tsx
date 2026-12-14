@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { syncNow } from './sync';
+import { aoConcluirCiclo, syncNow } from './sync';
 
 interface SyncState {
   online: boolean;
@@ -19,18 +19,24 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [lastError, setLastError] = useState<unknown>(null);
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
 
-  const runSync = useCallback(() => {
-    setSyncing(true);
-    syncNow()
-      .then((result) => {
+  // Resultado de cada ciclo, inclusive os da nova tentativa automática de
+  // sync.ts, que não passam por runSync.
+  useEffect(
+    () =>
+      aoConcluirCiclo((result) => {
         if (result.ok) {
           setLastSyncAt(new Date());
           setLastError(null);
         } else if (result.error !== 'offline' && result.error !== 'hidden' && result.error !== 'already-syncing') {
           setLastError(result.error);
         }
-      })
-      .finally(() => setSyncing(false));
+      }),
+    []
+  );
+
+  const runSync = useCallback(() => {
+    setSyncing(true);
+    void syncNow().finally(() => setSyncing(false));
   }, []);
 
   useEffect(() => {

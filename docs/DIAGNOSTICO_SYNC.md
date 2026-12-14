@@ -5,6 +5,14 @@ arquitetura de sincronização atual, a classe de bug "edições somem", o que j
 foi corrigido, e o que falta endurecer. Serve de base para gerar um handout
 dedicado a robustez do sync. Todas as referências apontam para o código real.
 
+> **Estado em 2026-12-14.** Já resolvidos: 4.1 e 4.2 (reconciliarTabela sem
+> `clear()`), o "sync sujo" de 4.4 (`reSyncPendente`), 4.3 (last-write-wins,
+> `localMaisNovo` no pullIncremental), 4.5 (carimbo sempre do servidor: trigger
+> em insert e update, e o push copia o carimbo devolvido pro registro local),
+> `fontes` com `atualizado_em` e pull incremental (migration 0027, remoção de
+> apagadas por `reconciliarLinhasDeletadas`) e o retry com espera crescente de
+> 4.4 (`agendarNovaTentativa`). As seções abaixo descrevem o estado anterior.
+
 ---
 
 ## 1. Como o sync funciona hoje

@@ -89,6 +89,11 @@ export interface Fonte {
   tipo_manual: boolean;
   /** Ordem manual dentro da obra (menor primeiro); null = legada, cai por último. */
   ordem: number | null;
+  /**
+   * Mantida pelo trigger `set_atualizado_em` (migration 0027). Opcional porque
+   * fontes gravadas no Dexie antes da migration não têm o campo até o primeiro pull.
+   */
+  atualizado_em?: string;
 }
 
 export interface DiagnosticoEntrada {
