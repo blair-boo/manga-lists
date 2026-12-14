@@ -47,3 +47,11 @@ export function precisaAtencao(site: SiteSuportado): boolean {
   if (site.saude === 'degradado' || site.saude === 'parado') return true;
   return site.reteste?.ok === false;
 }
+
+/** Por que o domínio pede atenção, pro tooltip do ícone (vazio quando não pede). */
+export function motivoAtencao(site: SiteSuportado): string {
+  if (!precisaAtencao(site)) return '';
+  if (site.saude === 'parado') return 'Adapter stopped returning chapters';
+  if (site.saude === 'degradado') return 'Adapter is returning chapters for only some sources';
+  return `Weekly adapter check failed${site.reteste?.diagnostico ? `: ${site.reteste.diagnostico}` : ''}`;
+}

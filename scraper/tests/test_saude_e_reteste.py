@@ -122,6 +122,13 @@ def test_reteste_ok(monkeypatch):
     assert resultado["url"] == "https://x.com/manga/a/"
 
 
+def test_reteste_sem_fonte_e_pulado_sem_virar_falha():
+    site = {"nome": "comix.ws", "url_base": "https://comix.ws", "adaptador": "comix"}
+    resultado = retestar_adaptadores.testar_site(site, None)
+    assert resultado["ok"] is None
+    assert resultado["status"] == "sem_fonte"
+
+
 def test_reteste_adaptador_que_sumiu_do_codigo():
     site = {"nome": "x.com", "url_base": "https://x.com", "adaptador": "nao-existe"}
     assert retestar_adaptadores.testar_site(site, None)["ok"] is False

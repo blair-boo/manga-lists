@@ -1,10 +1,18 @@
 import { useState } from 'react';
 import type { SiteComRun, StatusAgregadoRun } from '../hooks/useSitesSuportados';
 import type { ScraperRun, SiteSuportado } from '../types';
-import { capacidadesDoAdaptador, fichaDoAdaptador, nomeDoAdaptador, precisaAtencao, ROTULO_SAUDE } from '../lib/adaptadores';
+import {
+  capacidadesDoAdaptador,
+  fichaDoAdaptador,
+  motivoAtencao,
+  nomeDoAdaptador,
+  precisaAtencao,
+  ROTULO_SAUDE,
+} from '../lib/adaptadores';
 import { definirGrupoDominio } from '../lib/scraperConfig';
 import { mensagemDeErro } from '../lib/erros';
 import { useDialogos } from './Dialogo';
+import { IconeAtencao } from './Icones';
 import { useToast } from './Toast';
 
 const STATUS_LABEL: Record<ScraperRun['status'], string> = {
@@ -150,6 +158,11 @@ function ListaSitesSuportadosCorpo({
               onClick={() => setExpandido(aberto ? null : site.id)}
               aria-expanded={aberto}
             >
+              {precisaAtencao(site) && (
+                <span className="site-atencao" title={motivoAtencao(site)} aria-label={motivoAtencao(site)}>
+                  <IconeAtencao />
+                </span>
+              )}
               <span className="site-nome">
                 {site.nome}
                 <span className="site-adaptador">{site.sem_scraper ? 'Not scraped (official platform)' : nomeDoAdaptador(site.adaptador)}</span>
@@ -245,7 +258,8 @@ function DetalheSite({
       {site.adaptador && <p>Last chapter found: {formatarDataHora(site.ultimo_sucesso_em ?? null)}</p>}
       {site.reteste && (
         <p>
-          Weekly adapter check: {site.reteste.ok ? 'OK' : 'Failed'} ({formatarDataHora(site.reteste.em)})
+          Weekly adapter check: {site.reteste.ok === null ? 'Skipped' : site.reteste.ok ? 'OK' : 'Failed'} (
+          {formatarDataHora(site.reteste.em)})
           {site.reteste.diagnostico ? `, ${site.reteste.diagnostico}` : ''}
         </p>
       )}
