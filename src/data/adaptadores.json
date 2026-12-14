@@ -3,11 +3,13 @@
     "id": "magustoon",
     "nome": "Magus Toon (Astro, /series/<slug>/chapter-<N>)",
     "reconhecimento": "Host magustoon, or /_vcomics/ Astro bundle in the HTML",
-    "dependencias_externas": [],
+    "dependencias_externas": [
+      "Site API on the api.<domain> subdomain (search only, when the site has it)"
+    ],
     "ultimo_capitulo": true,
     "lista_reader": false,
-    "catalogo": false,
-    "busca": false
+    "catalogo": true,
+    "busca": true
   },
   {
     "id": "cms-generico",
@@ -25,11 +27,13 @@
     "id": "ezmanga",
     "nome": "EzManga (Angular ng-state)",
     "reconhecimento": "ng-state block (Angular) in the HTML",
-    "dependencias_externas": [],
+    "dependencias_externas": [
+      "Site API on the api.<domain> subdomain (search only)"
+    ],
     "ultimo_capitulo": true,
     "lista_reader": false,
-    "catalogo": false,
-    "busca": false
+    "catalogo": true,
+    "busca": true
   },
   {
     "id": "comix",
@@ -70,8 +74,8 @@
     "dependencias_externas": [],
     "ultimo_capitulo": true,
     "lista_reader": false,
-    "catalogo": false,
-    "busca": false
+    "catalogo": true,
+    "busca": true
   },
   {
     "id": "mgread",
@@ -90,8 +94,8 @@
     "dependencias_externas": [],
     "ultimo_capitulo": true,
     "lista_reader": true,
-    "catalogo": false,
-    "busca": false
+    "catalogo": true,
+    "busca": true
   },
   {
     "id": "vymanga",

@@ -20,7 +20,7 @@ describe('ficha dos adaptadores', () => {
   it('acha o adaptador pelo id e descreve o que ele busca', () => {
     const madara = fichaDoAdaptador('madara');
     expect(madara?.nome).toMatch(/Madara/);
-    expect(capacidadesDoAdaptador(madara!)).toEqual(['Latest chapter', 'Reader chapter list']);
+    expect(capacidadesDoAdaptador(madara!)).toEqual(['Latest chapter', 'Reader chapter list', 'Catalog scan', 'Work search']);
   });
 
   it('cai no id cru quando o adaptador não está na ficha', () => {
