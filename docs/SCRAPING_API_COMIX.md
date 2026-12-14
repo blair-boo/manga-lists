@@ -1,5 +1,14 @@
 # Scraping API para comix.to (ScraperAPI / scrape.do)
 
+> **Histórico. Removido em 14/12/2026.** O comix responde direto ao scraper
+> desde agosto de 2026 e as APIs pagas foram canceladas. O roteamento saiu do
+> código (`scraper/scraping_api.py` virou `scraper/vigia_bloqueio.py`, que só
+> avisa na aba Updates quando o comix volta a barrar o scraper) e as secrets
+> `SCRAPERAPI_KEY`, `SCRAPINGBEE_KEY` e `SCRAPEDO_TOKEN` saíram dos workflows.
+> Se o Cloudflare voltar, a primeira alternativa é a biblioteca curl_cffi, que
+> já é o último fallback de `adapter_base.fetch_http`. O texto abaixo fica só
+> como registro da investigação.
+
 ## O problema
 
 comix.to (e o espelho comix.ws) fica atrás de um **challenge JS do Cloudflare**

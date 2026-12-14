@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import requests
 
-import scraping_api
+import vigia_bloqueio
 from common import http_get
 
 _CURL_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -90,39 +90,71 @@ def _fetch_via_curl(url: str) -> RawContent | None:
     return RawContent("ok", url, text=corpo)
 
 
+def fetch_curl_cffi(url: str, metodo: str = "GET", headers: dict | None = None) -> RawContent | None:
+    """
+    Último recurso contra bloqueio: request imitando o TLS/HTTP2 do Chrome
+    (biblioteca curl_cffi, a mesma que o Temple Scan usa). Cobre sites que
+    barram o GitHub Actions pelo fingerprint do cliente mesmo depois do
+    fallback via `curl` (no diagnóstico de 14/12/2026: manhwatop.com,
+    kissmanga.in e ateliersolaris.com abriam normalmente no Chrome e davam 403
+    no Actions). Não resolve desafio JS do Cloudflare nem bloqueio por IP.
+
+    Devolve None se a biblioteca não estiver instalada (o chamador decide).
+    """
+    try:
+        from curl_cffi import requests as cffi
+    except ImportError:
+        return None
+    try:
+        resp = cffi.request(metodo, url, headers=headers, impersonate="chrome131", timeout=30)
+    except Exception as exc:  # noqa: BLE001 - qualquer falha de rede vira RawContent
+        return RawContent("erro", url, diagnostico=f"curl_cffi: {exc}")
+    corpo = resp.text or ""
+    if resp.status_code in (403, 503) or "just a moment" in corpo[:2000].lower():
+        return RawContent("acesso_bloqueado", url, diagnostico=f"curl_cffi também bloqueado (HTTP {resp.status_code})")
+    if resp.status_code >= 400:
+        return RawContent("erro", url, diagnostico=f"curl_cffi HTTP {resp.status_code}")
+    return RawContent("ok", url, text=corpo)
+
+
 def _bloqueado(url: str, diagnostico: str) -> RawContent:
     """
-    Monta o RawContent de acesso bloqueado e, de quebra, anota que o caminho
-    pago faria falta aqui (só conta pra host configurado em
-    SCRAPING_API_HOSTS — ver scraping_api.registrar_necessidade). É o que
-    permite deixar os providers em stand-by sem o scraper parar em silêncio:
-    o fim da run transforma essa anotação no alerta da aba Updates.
+    Monta o RawContent de acesso bloqueado e, de quebra, anota o bloqueio se o
+    host for vigiado (comix; ver vigia_bloqueio.registrar_bloqueio). É o que
+    faz a aba Updates avisar quando o comix volta a barrar o scraper, em vez de
+    ele parar em silêncio.
     """
-    scraping_api.registrar_necessidade(url, diagnostico)
+    vigia_bloqueio.registrar_bloqueio(url, diagnostico)
     return RawContent("acesso_bloqueado", url, diagnostico=diagnostico)
+
+
+def _apos_bloqueio(url: str, diagnostico: str) -> RawContent:
+    """Fallbacks em cadeia depois que o cliente Python levou bloqueio: curl, depois curl_cffi."""
+    via_curl = _fetch_via_curl(url)
+    if via_curl is not None and via_curl.status != "acesso_bloqueado":
+        return via_curl
+    via_cffi = fetch_curl_cffi(url)
+    if via_cffi is not None and via_cffi.status != "acesso_bloqueado":
+        return via_cffi
+    ultimo = via_cffi or via_curl
+    return _bloqueado(url, ultimo.diagnostico if ultimo and ultimo.diagnostico else diagnostico)
 
 
 def fetch_http(url: str) -> RawContent:
     """
     Acesso HTTP direto (cliente Cloudflare-aware do common). Se o cliente
     Python (requests/cloudscraper) apanhar bloqueio, tenta uma vez via `curl`
-    antes de desistir — ver `_fetch_via_curl`.
+    e depois via curl_cffi antes de desistir (ver `_apos_bloqueio`).
     """
     try:
         resp = http_get(url)
     except requests.RequestException as exc:
         bloqueado = "403" in str(exc) or "cloudflare" in str(exc).lower()
         if bloqueado:
-            via_curl = _fetch_via_curl(url)
-            if via_curl is not None:
-                return via_curl
-            return _bloqueado(url, str(exc))
+            return _apos_bloqueio(url, str(exc))
         return RawContent("erro", url, diagnostico=str(exc))
     if _parece_cloudflare(resp):
-        via_curl = _fetch_via_curl(url)
-        if via_curl is not None:
-            return via_curl
-        return _bloqueado(url, f"HTTP {resp.status_code} (possível Cloudflare)")
+        return _apos_bloqueio(url, f"HTTP {resp.status_code} (possível Cloudflare)")
     if not resp.ok:
         return RawContent("erro", url, diagnostico=f"HTTP {resp.status_code}")
     return RawContent("ok", url, text=resp.text)
