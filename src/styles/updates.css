@@ -925,3 +925,45 @@
   display: inline-flex;
   flex-shrink: 0;
 }
+
+/* Explicação do aviso de atenção no detalhe do domínio */
+.site-detalhe p.site-detalhe-atencao {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0 0 6px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.site-detalhe-atencao > :first-child {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* Lista "Offline domains" (migration 0030) */
+.dominio-fora-do-ar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.dominio-fora-do-ar .site-nome {
+  flex: 1;
+  min-width: 0;
+}
+.dominio-fora-do-ar-acoes {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.site-detalhe-acao-perigo {
+  color: var(--danger);
+}
+
+/* Fonte de obra em domínio fora do ar */
+.fonte-fora-do-ar {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 4px;
+}

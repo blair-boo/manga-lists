@@ -55,3 +55,29 @@ export function motivoAtencao(site: SiteSuportado): string {
   if (site.saude === 'degradado') return 'Adapter is returning chapters for only some sources';
   return `Weekly adapter check failed${site.reteste?.diagnostico ? `: ${site.reteste.diagnostico}` : ''}`;
 }
+
+/**
+ * Explicação completa do aviso, pro detalhe do domínio: qual dos três casos
+ * disparou o ícone e o que ele quer dizer. null quando o domínio não pede atenção.
+ */
+export function explicacaoAtencao(site: SiteSuportado): { titulo: string; texto: string } | null {
+  if (!precisaAtencao(site)) return null;
+  if (site.saude === 'parado') {
+    return {
+      titulo: 'Stopped',
+      texto: "In the daily chapter search, none of this domain's works returned a chapter.",
+    };
+  }
+  if (site.saude === 'degradado') {
+    return {
+      titulo: 'Degraded',
+      texto: "In the daily chapter search, half or more of this domain's works came back without a chapter.",
+    };
+  }
+  return {
+    titulo: 'Weekly check failed',
+    texto:
+      'Every Monday the app opens one work from this domain to test the adapter, and the test failed. ' +
+      'The most common causes are the site blocking access (HTTP 403), the domain no longer existing, or the site changing its layout.',
+  };
+}

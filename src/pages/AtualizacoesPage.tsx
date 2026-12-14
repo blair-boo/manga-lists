@@ -4,6 +4,7 @@ import { controlarScraper } from '../lib/scraperControl';
 import { useSitesSuportados } from '../hooks/useSitesSuportados';
 import type { StatusAgregadoRun } from '../hooks/useSitesSuportados';
 import { useNomesSitesAtivos } from '../hooks/useSitesAtivos';
+import { ListaDominiosForaDoAr } from '../components/ListaDominiosForaDoAr';
 import { ListaSitesSuportados, StatusAgregadoScraper } from '../components/ListaSitesSuportados';
 import { CsvBulkSection } from '../components/CsvBulkSection';
 import { ConciliacaoSitesSection } from '../components/ConciliacaoSitesSection';
@@ -163,6 +164,7 @@ function SecaoSitesSuportados() {
       </div>
 
       <ListaSitesSuportados sites={sitesInfo.sites} carregando={carregando} erro={erro} recarregar={recarregar} />
+      <ListaDominiosForaDoAr dominios={sitesInfo.foraDoAr} recarregar={recarregar} />
     </section>
   );
 }

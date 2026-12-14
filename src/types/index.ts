@@ -129,6 +129,11 @@ export interface SiteSuportado {
   ultimo_sucesso_em?: string | null;
   /** Último reteste semanal do adaptador (scraper/retestar_adaptadores.py). */
   reteste?: ResultadoReteste | null;
+  /** Quando foi marcado fora do ar (migration 0030). Null = no ar. */
+  fora_do_ar_em?: string | null;
+  fora_do_ar_motivo?: string | null;
+  /** Coluna gerada: host da url_base, minúsculo e sem www. */
+  host?: string | null;
 }
 
 export type SaudeDominio = 'ok' | 'degradado' | 'parado' | 'sem_adaptador' | 'sem_scraper';

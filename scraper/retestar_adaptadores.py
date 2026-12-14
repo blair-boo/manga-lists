@@ -20,6 +20,7 @@ Uso: python scraper/retestar_adaptadores.py
 import traceback
 from datetime import datetime, timezone
 
+import saude
 from adapters import REGISTRY, STATUS_OK, STATUS_VAZIA, resolver_access_strategy
 from common import buscar_todas, finalizar_run, get_supabase, host_de_url, iniciar_run, resolver_url
 
@@ -81,6 +82,8 @@ def executar(supabase) -> tuple[int, list[str]]:
         .eq("status_aprovacao", "aprovado")
         .order("id")
     )
+    fora_do_ar = saude.carregar_fora_do_ar(supabase)
+    sites = [s for s in sites if str(s["nome"]).lower() not in fora_do_ar]
     print(f"{len(sites)} domínio(s) com adaptador para retestar.")
 
     falhas: list[str] = []

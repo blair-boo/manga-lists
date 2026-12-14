@@ -36,6 +36,8 @@ function agregarStatus(runs: (ScraperRun | null)[]): StatusAgregadoRun {
  */
 export function useSitesSuportados() {
   const [sites, setSites] = useState<SiteComRun[]>([]);
+  // Domínios fora do ar (migration 0030): ficam fora da lista de aprovados.
+  const [foraDoAr, setForaDoAr] = useState<SiteSuportado[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -78,12 +80,16 @@ export function useSitesSuportados() {
     const porObras = ultimaPorDominio((obrasResp.data ?? []) as ScraperRun[]);
     const porCapitulos = ultimaPorDominio((capitulosResp.data ?? []) as ScraperRun[]);
 
+    const todos = sitesResp.data ?? [];
+    setForaDoAr(todos.filter((s) => s.fora_do_ar_em));
     setSites(
-      (sitesResp.data ?? []).map((site) => ({
-        site,
-        ultimaRunObras: porObras.get(site.nome) ?? null,
-        ultimaRunCapitulos: porCapitulos.get(site.nome) ?? null,
-      }))
+      todos
+        .filter((s) => !s.fora_do_ar_em)
+        .map((site) => ({
+          site,
+          ultimaRunObras: porObras.get(site.nome) ?? null,
+          ultimaRunCapitulos: porCapitulos.get(site.nome) ?? null,
+        }))
     );
     setCarregando(false);
   }, []);
@@ -103,6 +109,7 @@ export function useSitesSuportados() {
 
   return {
     sites,
+    foraDoAr,
     statusObras,
     statusCapitulos,
     finalizadoObras,

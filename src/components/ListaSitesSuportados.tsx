@@ -3,12 +3,14 @@ import type { SiteComRun, StatusAgregadoRun } from '../hooks/useSitesSuportados'
 import type { ScraperRun, SiteSuportado } from '../types';
 import {
   capacidadesDoAdaptador,
+  explicacaoAtencao,
   fichaDoAdaptador,
   motivoAtencao,
   nomeDoAdaptador,
   precisaAtencao,
   ROTULO_SAUDE,
 } from '../lib/adaptadores';
+import { marcarDominioForaDoAr } from '../lib/dominiosForaDoAr';
 import { definirGrupoDominio } from '../lib/scraperConfig';
 import { mensagemDeErro } from '../lib/erros';
 import { useDialogos } from './Dialogo';
@@ -209,9 +211,10 @@ function DetalheSite({
   ultimaRunObras: ScraperRun | null;
   aoSalvar?: () => void;
 }) {
-  const { pedirTexto } = useDialogos();
+  const { pedirTexto, confirmar } = useDialogos();
   const { mostrarToast } = useToast();
   const ficha = fichaDoAdaptador(site.adaptador);
+  const atencao = explicacaoAtencao(site);
 
   async function editarGrupo() {
     const valor = await pedirTexto({
@@ -230,8 +233,33 @@ function DetalheSite({
     }
   }
 
+  async function marcarForaDoAr() {
+    const ok = await confirmar({
+      titulo: 'Mark as offline',
+      mensagem: `${site.nome} will move to "Offline domains" and the scraper will stop checking it. Sources on it stay in your works, with a warning icon, until you delete the domain for good.`,
+      confirmarRotulo: 'Mark as offline',
+    });
+    if (!ok) return;
+    try {
+      const motivo = site.reteste?.ok === false ? (site.reteste.diagnostico ?? site.reteste.status) : null;
+      await marcarDominioForaDoAr(site.id, motivo);
+      mostrarToast('Domain moved to Offline domains.');
+      aoSalvar?.();
+    } catch (err) {
+      mostrarToast(mensagemDeErro(err), 'erro');
+    }
+  }
+
   return (
     <div className="site-detalhe">
+      {atencao && (
+        <p className="site-detalhe-atencao">
+          <IconeAtencao />
+          <span>
+            <strong>Needs attention, {atencao.titulo}:</strong> {atencao.texto}
+          </span>
+        </p>
+      )}
       <p>
         <strong>Adapter:</strong> {site.sem_scraper ? 'none, official platform kept as link only' : nomeDoAdaptador(site.adaptador)}
       </p>
@@ -272,6 +300,11 @@ function DetalheSite({
       ) : (
         <p>This site's catalog hasn't been scanned yet.</p>
       )}
+      <p>
+        <button type="button" className="site-detalhe-acao" onClick={() => void marcarForaDoAr()}>
+          Mark as offline
+        </button>
+      </p>
     </div>
   );
 }

@@ -187,10 +187,16 @@ def executar(supabase) -> None:
     for nome, cfg in SITES_NEXTJS_CMS.items():
         base_por_site.setdefault(nome, cfg["site"])
     sem_scraper = _carregar_sem_scraper(supabase)
+    # Domínio fora do ar (migration 0030): não é visitado nem ganha run/saúde.
+    fora_do_ar = saude.carregar_fora_do_ar(supabase)
 
     grupos: dict[str | None, list[dict]] = {}
     for fonte in fontes:
+        if (fonte.get("site") or "").lower() in fora_do_ar:
+            continue
         grupos.setdefault(fonte.get("site") or None, []).append(fonte)
+    if fora_do_ar:
+        print(f"Pulando {len(fora_do_ar)} domínio(s) fora do ar: {', '.join(sorted(fora_do_ar))}")
 
     # lista de (capitulo, veio_do_scraper) por obra, pra saber depois se o maior
     # valor de cada obra foi atualizado pelo scraper ou é um valor manual antigo.

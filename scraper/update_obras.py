@@ -16,6 +16,7 @@ Uso: python scraper/update_obras.py
 
 import traceback
 
+import saude
 from adapters import ACCESS_HTTP, REGISTRY, resolver_access_strategy
 from common import (
     buscar_todas,
@@ -109,6 +110,9 @@ def main():
         .eq("ativo", True)
         .order("nome")
     )
+    # Domínio fora do ar (migration 0030): catálogo não é varrido.
+    fora_do_ar = saude.carregar_fora_do_ar(supabase)
+    sites = [s for s in sites if str(s["nome"]).lower() not in fora_do_ar]
 
     # Paginado (ver buscar_todas): `fontes` já passa de 1000 linhas. Um corte
     # silencioso aqui faz `obras_sem_fonte_no_site` achar que uma obra que JÁ

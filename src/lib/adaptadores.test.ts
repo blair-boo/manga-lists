@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capacidadesDoAdaptador, fichaDoAdaptador, motivoAtencao, nomeDoAdaptador, precisaAtencao } from './adaptadores';
+import { capacidadesDoAdaptador, explicacaoAtencao, fichaDoAdaptador, motivoAtencao, nomeDoAdaptador, precisaAtencao } from './adaptadores';
 import type { SiteSuportado } from '../types';
 
 function site(parcial: Partial<SiteSuportado>): SiteSuportado {
@@ -52,5 +52,18 @@ describe('motivoAtencao', () => {
       motivoAtencao(site({ saude: 'ok', reteste: { em: '', adaptador: 'madara', ok: false, status: 'x', diagnostico: 'HTTP 403' } }))
     ).toBe('Weekly adapter check failed: HTTP 403');
     expect(motivoAtencao(site({ saude: 'ok' }))).toBe('');
+  });
+});
+
+describe('explicacaoAtencao', () => {
+  it('diz qual dos três casos disparou o aviso', () => {
+    expect(explicacaoAtencao(site({ saude: 'parado' }))?.titulo).toBe('Stopped');
+    expect(explicacaoAtencao(site({ saude: 'degradado' }))?.titulo).toBe('Degraded');
+    const reteste = explicacaoAtencao(
+      site({ saude: 'ok', reteste: { em: '', adaptador: 'madara', ok: false, status: 'x', diagnostico: 'HTTP 403' } })
+    );
+    expect(reteste?.titulo).toBe('Weekly check failed');
+    expect(reteste?.texto).toMatch(/403/);
+    expect(explicacaoAtencao(site({ saude: 'ok' }))).toBeNull();
   });
 });
