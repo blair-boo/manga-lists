@@ -18,6 +18,8 @@
 //
 // Body esperado: { "url": "https://..." }
 
+import { exigirUsuaria } from '../_shared/autenticacao.ts';
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -34,20 +36,33 @@ function jsonResponse(body: unknown, status = 200): Response {
 const TIMEOUT_MS = 15000;
 const MAX_BYTES = 25 * 1024 * 1024; // 25MB
 
+const MAX_REDIRECTS = 5;
+
 // Mitigação best-effort contra SSRF: bloqueia hosts óbvios de rede
-// privada/loopback. Não protege contra DNS rebinding (validar o hostname não
-// impede que ele resolva pra um IP privado depois) — aceitável aqui porque o
-// alvo é sempre uma imagem pública escolhida pela própria usuária, não input
-// de terceiros não confiáveis.
+// privada/loopback, também em cada redirecionamento (ver buscarSeguindoRedirects).
+// O parser de URL já normaliza IPv4 escrito em decimal/hex (ex.: 2130706433
+// vira 127.0.0.1), então as regex abaixo pegam essas formas. Não protege
+// contra DNS rebinding (validar o hostname não impede que ele resolva pra um
+// IP privado depois); a função só aceita usuária logada (exigirUsuaria).
 function hostBloqueado(host: string): boolean {
-  const h = host.toLowerCase();
-  if (h === 'localhost' || h === '0.0.0.0') return true;
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h === '0.0.0.0') return true;
+  if (/^0\./.test(h)) return true;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return true;
   if (/^127\./.test(h)) return true;
   if (/^10\./.test(h)) return true;
   if (/^192\.168\./.test(h)) return true;
   if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
   if (/^169\.254\./.test(h)) return true;
-  if (h === '::1' || h.startsWith('[::1]')) return true;
+  if (h.includes(':')) {
+    // IPv6: loopback, não especificado, ULA (fc00::/7), link-local (fe80::/10)
+    // e IPv4 mapeado (::ffff:a.b.c.d ou ::ffff:7f00:1), que pode apontar pra
+    // rede privada.
+    if (h === '::1' || h === '::') return true;
+    if (/^f[cd][0-9a-f]{0,2}:/.test(h)) return true;
+    if (/^fe[89ab][0-9a-f]?:/.test(h)) return true;
+    if (h.startsWith('::ffff:')) return true;
+  }
   return false;
 }
 
@@ -63,9 +78,41 @@ function validarUrlAlvo(entrada: string): string | null {
   return url.toString();
 }
 
+class RedirectInvalido extends Error {}
+
+// fetch com redirect: 'manual': cada destino de redirecionamento passa pela
+// mesma validação da URL original (só https e host público). Sem isso, uma
+// URL pública podia redirecionar pra um endereço interno.
+async function buscarSeguindoRedirects(inicial: string, signal: AbortSignal): Promise<Response> {
+  let atual = inicial;
+  for (let i = 0; i <= MAX_REDIRECTS; i++) {
+    const resp = await fetch(atual, {
+      signal,
+      redirect: 'manual',
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        Accept: 'image/*',
+      },
+    });
+    if (resp.status < 300 || resp.status >= 400) return resp;
+    const destino = resp.headers.get('Location');
+    await resp.body?.cancel();
+    if (!destino) return resp;
+    const proximo = validarUrlAlvo(new URL(destino, atual).toString());
+    if (!proximo) throw new RedirectInvalido('redirecionamento para URL não permitida');
+    atual = proximo;
+  }
+  throw new RedirectInvalido('redirecionamentos demais');
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
+  }
+
+  if (!(await exigirUsuaria(req))) {
+    return jsonResponse({ error: 'login necessário' }, 401);
   }
 
   let url: string | undefined;
@@ -89,14 +136,7 @@ Deno.serve(async (req: Request) => {
 
   let resp: Response;
   try {
-    resp = await fetch(urlValida, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        Accept: 'image/*',
-      },
-    });
+    resp = await buscarSeguindoRedirects(urlValida, controller.signal);
   } catch (err) {
     clearTimeout(timeout);
     return jsonResponse({ error: `falha ao buscar a imagem: ${String(err)}` }, 502);

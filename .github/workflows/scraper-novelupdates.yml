@@ -15,6 +15,10 @@ concurrency:
   group: scraper-novelupdates
   cancel-in-progress: false
 
+# O GITHUB_TOKEN só precisa ler o código: nenhum job faz push nem comenta.
+permissions:
+  contents: read
+
 jobs:
   novelupdates:
     runs-on: ubuntu-latest
