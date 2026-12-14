@@ -3,6 +3,7 @@ import type { SiteComRun, StatusAgregadoRun } from '../hooks/useSitesSuportados'
 import type { ScraperRun, SiteSuportado } from '../types';
 import {
   capacidadesDoAdaptador,
+  explicacaoAtencao,
   fichaDoAdaptador,
   motivoAtencao,
   nomeDoAdaptador,
@@ -212,6 +213,7 @@ function DetalheSite({
   const { pedirTexto } = useDialogos();
   const { mostrarToast } = useToast();
   const ficha = fichaDoAdaptador(site.adaptador);
+  const atencao = explicacaoAtencao(site);
 
   async function editarGrupo() {
     const valor = await pedirTexto({
@@ -232,6 +234,14 @@ function DetalheSite({
 
   return (
     <div className="site-detalhe">
+      {atencao && (
+        <p className="site-detalhe-atencao">
+          <IconeAtencao />
+          <span>
+            <strong>Needs attention, {atencao.titulo}:</strong> {atencao.texto}
+          </span>
+        </p>
+      )}
       <p>
         <strong>Adapter:</strong> {site.sem_scraper ? 'none, official platform kept as link only' : nomeDoAdaptador(site.adaptador)}
       </p>
