@@ -10,6 +10,7 @@ import {
   precisaAtencao,
   ROTULO_SAUDE,
 } from '../lib/adaptadores';
+import { marcarDominioForaDoAr } from '../lib/dominiosForaDoAr';
 import { definirGrupoDominio } from '../lib/scraperConfig';
 import { mensagemDeErro } from '../lib/erros';
 import { useDialogos } from './Dialogo';
@@ -210,7 +211,7 @@ function DetalheSite({
   ultimaRunObras: ScraperRun | null;
   aoSalvar?: () => void;
 }) {
-  const { pedirTexto } = useDialogos();
+  const { pedirTexto, confirmar } = useDialogos();
   const { mostrarToast } = useToast();
   const ficha = fichaDoAdaptador(site.adaptador);
   const atencao = explicacaoAtencao(site);
@@ -226,6 +227,23 @@ function DetalheSite({
     try {
       await definirGrupoDominio(site.id, valor);
       mostrarToast('Mirror group saved. Adapter detection started.');
+      aoSalvar?.();
+    } catch (err) {
+      mostrarToast(mensagemDeErro(err), 'erro');
+    }
+  }
+
+  async function marcarForaDoAr() {
+    const ok = await confirmar({
+      titulo: 'Mark as offline',
+      mensagem: `${site.nome} will move to "Offline domains" and the scraper will stop checking it. Sources on it stay in your works, with a warning icon, until you delete the domain for good.`,
+      confirmarRotulo: 'Mark as offline',
+    });
+    if (!ok) return;
+    try {
+      const motivo = site.reteste?.ok === false ? (site.reteste.diagnostico ?? site.reteste.status) : null;
+      await marcarDominioForaDoAr(site.id, motivo);
+      mostrarToast('Domain moved to Offline domains.');
       aoSalvar?.();
     } catch (err) {
       mostrarToast(mensagemDeErro(err), 'erro');
@@ -282,6 +300,11 @@ function DetalheSite({
       ) : (
         <p>This site's catalog hasn't been scanned yet.</p>
       )}
+      <p>
+        <button type="button" className="site-detalhe-acao" onClick={() => void marcarForaDoAr()}>
+          Mark as offline
+        </button>
+      </p>
     </div>
   );
 }

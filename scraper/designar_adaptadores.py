@@ -39,6 +39,7 @@ Uso: python scraper/designar_adaptadores.py
 import traceback
 from datetime import datetime, timezone
 
+import saude
 from adapters import REGISTRY, resolver_access_strategy
 from common import buscar_todas, finalizar_run, get_supabase, host_de_url, iniciar_run
 
@@ -150,7 +151,13 @@ def executar(supabase) -> tuple[int, int]:
     """Retorna (designados, sem_adaptador). Considera todos os domínios sem adaptador, aprovados ou não."""
     todos = _carregar_sites(supabase)
     # Plataforma marcada sem scraper por decisão (sem_scraper) não é testada.
-    sites = [s for s in todos if not s.get("adaptador") and not s.get("sem_scraper")]
+    # Domínio fora do ar (migration 0030) também não: não tem o que testar.
+    fora_do_ar = saude.carregar_fora_do_ar(supabase)
+    sites = [
+        s
+        for s in todos
+        if not s.get("adaptador") and not s.get("sem_scraper") and str(s.get("nome") or "").lower() not in fora_do_ar
+    ]
     print(f"{len(sites)} domínio(s) sem adaptador para detectar.")
     fontes = buscar_todas(lambda: supabase.table("fontes").select("url").eq("status_aprovacao", "aprovado").order("id"))
 

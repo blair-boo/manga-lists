@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { buscarTudoPaginado } from '../lib/paginacao';
+import { chavesDosDominios } from '../lib/dominiosForaDoAr';
+import type { SiteSuportado } from '../types';
 
 /**
  * Nomes dos domínios aprovados para scraping (sites_suportados.ativo=true).
@@ -56,4 +58,35 @@ export function useNomesSitesAtivos(): string[] {
   }, []);
 
   return nomes;
+}
+
+/**
+ * Nomes e hosts (minúsculos) dos domínios marcados fora do ar (migration
+ * 0030), pra pôr o ícone de aviso nas fontes das obras que caem neles.
+ */
+export function useDominiosForaDoAr(): Set<string> {
+  const [chaves, setChaves] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    let cancelado = false;
+    void buscarTudoPaginado<Pick<SiteSuportado, 'nome' | 'url_base' | 'host'>>((from, to) =>
+      supabase
+        .from('sites_suportados')
+        .select('nome, url_base, host')
+        .not('fora_do_ar_em', 'is', null)
+        .order('nome')
+        .range(from, to)
+    )
+      .then((linhas) => {
+        if (!cancelado) setChaves(chavesDosDominios(linhas));
+      })
+      .catch(() => {
+        /* sem a migration 0030 (ou offline): nenhuma fonte ganha o ícone */
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  return chaves;
 }

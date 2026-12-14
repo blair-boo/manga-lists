@@ -377,6 +377,11 @@ export function IconeAtencao() {
   return <IconeColorido arquivo="UI/Icon Warning.png" tamanho={16} />;
 }
 
+/** Aviso de domínio fora do ar (arquivo colorido do Storage): fontes em domínio offline e a lista "Offline domains". */
+export function IconeForaDoAr({ tamanho = 16 }: { tamanho?: number }) {
+  return <IconeColorido arquivo="UI/UI_Icon_MVM_Inlevel_Warn_01.png" tamanho={tamanho} />;
+}
+
 /** Selo "New" (arquivo colorido do Storage) — capa de obra com capítulo novo.
  * Mais largo que alto, por isso não usa o IconeColorido (quadrado). */
 export function IconeNovoCapitulo() {

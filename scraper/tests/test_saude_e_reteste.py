@@ -234,3 +234,45 @@ def test_mangafox_exige_a_marca_do_site_no_conteudo(monkeypatch):
     _servir(monkeypatch, '<title>FanFox</title><a href="/manga/obra/c010/1.html">10</a>')
     assert adapter.matches("https://espelho-fanfox.com/manga/obra/") is True
     assert adapter.matches("https://fanfox.net/manga/obra/") is True
+
+
+# --- domínios fora do ar (migration 0030) --------------------------------------
+
+
+class _ConsultaFalsa:
+    def __init__(self, linhas, falhar=False):
+        self.linhas = linhas
+        self.falhar = falhar
+        self.not_ = self
+
+    def table(self, _nome):
+        return self
+
+    def select(self, *_a):
+        return self
+
+    def is_(self, *_a):
+        return self
+
+    def order(self, *_a, **_k):
+        return self
+
+    def range(self, *_a):
+        return self
+
+    def execute(self):
+        if self.falhar:
+            raise RuntimeError("column sites_suportados.fora_do_ar_em does not exist")
+
+        class R:
+            data = self.linhas
+
+        return R()
+
+
+def test_carregar_fora_do_ar_devolve_nomes_minusculos():
+    assert saude.carregar_fora_do_ar(_ConsultaFalsa([{"nome": "S2Read.com"}])) == {"s2read.com"}
+
+
+def test_carregar_fora_do_ar_sem_migration_nao_pula_nada():
+    assert saude.carregar_fora_do_ar(_ConsultaFalsa([], falhar=True)) == set()

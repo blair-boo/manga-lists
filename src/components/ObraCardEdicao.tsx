@@ -5,7 +5,8 @@ import { db } from '../db/localDb';
 import { deleteFonte, encontrarObraDuplicada, type NovaObra } from '../db/repo';
 import type { ObraDuplicada } from '../lib/duplicatas';
 import { useListasPorCategoria } from '../hooks/useListas';
-import { useSitesAtivos } from '../hooks/useSitesAtivos';
+import { useDominiosForaDoAr, useSitesAtivos } from '../hooks/useSitesAtivos';
+import { fonteNoDominio } from '../lib/dominiosForaDoAr';
 import { adicionarFonteNaObra } from '../lib/adicionarFonte';
 import { deletarCapa } from '../lib/capaStorage';
 import { mensagemDeErro } from '../lib/erros';
@@ -17,7 +18,7 @@ import { useToast } from './Toast';
 import { useDialogos } from './Dialogo';
 import { useUploadCapa } from './CapaUploader';
 import { useModoEdicao } from './ModoEdicaoContext';
-import { IconeCopiar, IconeLivro, IconeSalvar } from './Icones';
+import { IconeCopiar, IconeForaDoAr, IconeLivro, IconeSalvar } from './Icones';
 import type { Categoria, Classificacao, Fonte, Obra, StatusLeitura, StatusPublicacao, Tipo } from '../types';
 
 /**
@@ -614,6 +615,7 @@ function ModalSources({ obra, onFechar }: { obra: Obra; onFechar: () => void }) 
   const { mostrarToast } = useToast();
   const { confirmar } = useDialogos();
   const sitesAtivos = useSitesAtivos();
+  const dominiosForaDoAr = useDominiosForaDoAr();
   // Live: cada fonte adicionada aparece sozinha, sem recarregar o modal.
   const fontes = useLiveQuery(() => db.fontes.where('obra_id').equals(obra.id).toArray(), [obra.id]) ?? [];
 
@@ -676,10 +678,16 @@ function ModalSources({ obra, onFechar }: { obra: Obra; onFechar: () => void }) 
       <ul className="modal-fontes">
         {fontes.map((f) => {
           const nome = f.site || dominioDeUrl(f.url) || f.url;
-          const naoMonitorada = !sitesAtivos.has(nome.toLowerCase());
+          const foraDoAr = fonteNoDominio(f, dominiosForaDoAr);
+          const naoMonitorada = !foraDoAr && !sitesAtivos.has(nome.toLowerCase());
           return (
             <li key={f.id}>
               <span className="modal-fontes-texto">
+                {foraDoAr && (
+                  <span className="fonte-fora-do-ar" title="Domain is offline" aria-label="Domain is offline">
+                    <IconeForaDoAr />
+                  </span>
+                )}
                 {nome}
                 {naoMonitorada && (
                   <span className="badge-nao-monitorada" title="Domain not approved for scraping">

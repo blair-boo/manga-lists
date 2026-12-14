@@ -32,7 +32,8 @@ import {
   type NovaObra,
 } from '../db/repo';
 import { useListasPorCategoria } from '../hooks/useListas';
-import { useSitesAtivos } from '../hooks/useSitesAtivos';
+import { useDominiosForaDoAr, useSitesAtivos } from '../hooks/useSitesAtivos';
+import { fonteNoDominio } from '../lib/dominiosForaDoAr';
 import { useLongPress } from '../hooks/useLongPress';
 import { TagPicker } from '../components/TagPicker';
 import { CapaUploader } from '../components/CapaUploader';
@@ -51,6 +52,7 @@ import { analisarPar, type AnaliseVinculo, type Escolhas } from '../lib/conflito
 import { ModalBase } from '../components/ModalBase';
 import {
   IconeEmbaralhar,
+  IconeForaDoAr,
   IconeGrip,
   IconeLimparFiltros,
   IconeLixeira,
@@ -106,15 +108,18 @@ function ordenarFontes(fontes: Fonte[]): Fonte[] {
 function FonteItem({
   fonte,
   sitesAtivos,
+  dominiosForaDoAr,
   onMudarTipo,
 }: {
   fonte: Fonte;
   sitesAtivos: Set<string>;
+  dominiosForaDoAr: Set<string>;
   onMudarTipo: (fonte: Fonte, tipo: FamiliaTipo | null) => void;
 }) {
   const [capitulo, setCapitulo] = useState(fonte.ultimo_capitulo_detectado?.toString() ?? '');
   const nomeSite = fonte.site || dominioDeUrl(fonte.url) || fonte.url;
-  const naoMonitorada = !sitesAtivos.has(nomeSite.toLowerCase());
+  const foraDoAr = fonteNoDominio(fonte, dominiosForaDoAr);
+  const naoMonitorada = !foraDoAr && !sitesAtivos.has(nomeSite.toLowerCase());
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -133,6 +138,11 @@ function FonteItem({
 
   return (
     <li className="fonte-item">
+      {foraDoAr && (
+        <span className="fonte-fora-do-ar" title="Domain is offline" aria-label="Domain is offline">
+          <IconeForaDoAr />
+        </span>
+      )}
       <a href={fonte.url} target="_blank" rel="noreferrer">
         {nomeSite}
       </a>
@@ -289,6 +299,7 @@ export function DetalheObraPage() {
     [obra?.obra_vinculada_id]
   );
   const sitesAtivos = useSitesAtivos();
+  const dominiosForaDoAr = useDominiosForaDoAr();
   // Vínculo com divergência: abre o modal de resolução antes de vincular.
   const [vinculoPendente, setVinculoPendente] = useState<{ outra: Obra; analise: AnaliseVinculo } | null>(null);
   // Categoria da contraparte quando esta obra é Novel (Manga, Manhwa ou Manhua).
@@ -1085,7 +1096,12 @@ export function DetalheObraPage() {
           <>
             <ul className="fontes-lista">
               {fontesOrdenadas.map((f) => (
-                <FonteItem key={f.id} fonte={f} sitesAtivos={sitesAtivos} onMudarTipo={handleMudarTipoFonte} />
+                <FonteItem
+                  key={f.id}
+                  fonte={f}
+                  sitesAtivos={sitesAtivos}
+                  dominiosForaDoAr={dominiosForaDoAr}
+                  onMudarTipo={handleMudarTipoFonte} />
               ))}
               {fontesOrdenadas.length === 0 && <li className="fontes-vazio">No sources yet.</li>}
             </ul>

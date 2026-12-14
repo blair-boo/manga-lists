@@ -55,6 +55,9 @@ create table sites_suportados (
     reteste jsonb, -- último reteste semanal do adaptador (scraper/retestar_adaptadores.py)
     sem_scraper boolean not null default false, -- plataforma oficial sem scraper por decisão: não conta como falha
     grupo text, -- domínio principal do grupo de espelhos (ex.: 'comix.to'); designar copia o adaptador entre membros
+    -- Fora do ar (migration 0030): sai de "Approved domains" e o scraper pula
+    fora_do_ar_em timestamptz, -- NULL = no ar
+    fora_do_ar_motivo text,
     host text generated always as (
         lower(regexp_replace(substring(url_base from '^[a-zA-Z]+://([^/:?#]+)'), '^www\.', ''))
     ) stored -- um site, uma linha: índice único abaixo

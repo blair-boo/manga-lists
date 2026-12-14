@@ -66,3 +66,22 @@ def gravar_saude(supabase, nome_site: str, avaliadas: int, sem_capitulo: int, te
     except Exception as exc:  # noqa: BLE001 - saúde é informativa, não derruba a run
         print(f"  (saúde não gravada para {nome_site}: {exc})")
     return saude
+
+
+def carregar_fora_do_ar(supabase) -> set[str]:
+    """
+    Nomes (minúsculos) dos domínios marcados fora do ar (migration 0030). O
+    scraper não visita esses domínios. Vazio se a coluna ainda não existe.
+    """
+    from common import buscar_todas
+
+    try:
+        linhas = buscar_todas(
+            lambda: supabase.table("sites_suportados")
+            .select("nome")
+            .not_.is_("fora_do_ar_em", "null")
+            .order("nome")
+        )
+    except Exception:  # noqa: BLE001 - sem a migration 0030 não há a coluna
+        return set()
+    return {str(s["nome"]).lower() for s in linhas or []}
