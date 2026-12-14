@@ -28,6 +28,7 @@ from common import (
     http_get,
     listar_todos_posts_cms,
 )
+import catalogo_obras
 from tipo_titulo import detectar_tipo
 from adapter_base import (
     ACCESS_FLARESOLVERR,
@@ -241,7 +242,7 @@ class EzmangaAdapter(SourceAdapter):
     display_name = "EzManga (Angular ng-state)"
     access_strategy_padrao = ACCESS_HTTP
     reconhecimento = "ng-state block (Angular) in the HTML"
-    dependencias_externas = ()
+    dependencias_externas = ("Site API on the api.<domain> subdomain (search only)",)
 
     def matches(self, url: str) -> bool:
         # Reconhecimento pelo próprio conteúdo (não pelo hostname), pra cobrir
@@ -319,6 +320,26 @@ class EzmangaAdapter(SourceAdapter):
             ultimo_capitulo=numero,
             link_capitulo=self._link_capitulo(raw.url, obra_slug, maior),
         )
+
+    # --- Catálogo e busca (ver catalogo_obras.py) ---------------------------
+    # Catálogo pelo sitemap /sitemaps/series.xml (862 obras no diagnóstico de
+    # 14/12/2026). A busca usa a API api.<host>/api/posts, o mesmo backend do
+    # CmsGenericoAdapter, que o próprio site chama; sem resposta, devolve o
+    # catálogo.
+
+    def listar_catalogo(self, url: str) -> list[tuple[str, str]]:
+        base = catalogo_obras.raiz(url)
+        return catalogo_obras.em_cache(
+            (self.id, base), lambda: catalogo_obras.catalogo_por_sitemap(base, ("/sitemaps/series.xml",))
+        )
+
+    def buscar(self, url: str, titulo: str) -> list[tuple[str, str]]:
+        host = host_de_url(url)
+        achados = buscar_candidatos_cms({"site": f"https://{host}", "api": f"https://api.{host}"}, titulo)
+        return achados or self.listar_catalogo(url)
+
+    def url_da_fonte(self, url: str, slug: str) -> str:
+        return catalogo_obras.url_absoluta_ou(url, slug, lambda s: f"{catalogo_obras.raiz(url)}/series/{s}")
 
 
 # --- Registry ---------------------------------------------------------------

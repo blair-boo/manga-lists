@@ -38,7 +38,8 @@ from adapter_base import (
     fetch_curl_cffi,
     fetch_http,
 )
-from common import host_de_url, http_get
+from common import buscar_candidatos_cms, host_de_url, http_get
+import catalogo_obras
 from tipo_titulo import detectar_tipo, extrair_titulo_pagina
 
 # --- A1a. novelshub (Next.js, multi-tenant SaaS) ----------------------------
@@ -270,6 +271,20 @@ class TsThemeAdapter(SourceAdapter):
         return ParseResult(
             STATUS_OK, ultimo_capitulo=numero_fmt, link_capitulo=maior_link, tipo_detectado=detectar_tipo(raw.url, raw.text)
         )
+
+    # --- Catálogo e busca (ver catalogo_obras.py) ---------------------------
+    # Listagem /manga/?page=N&order=update e busca ?s=, os dois com o bloco
+    # .bsx. O identificador é a URL absoluta da obra (a pasta muda por site).
+
+    def listar_catalogo(self, url: str) -> list[tuple[str, str]]:
+        base = catalogo_obras.raiz(url)
+        return catalogo_obras.em_cache((self.id, base), lambda: catalogo_obras.catalogo_ts_theme(base))
+
+    def buscar(self, url: str, titulo: str) -> list[tuple[str, str]]:
+        return catalogo_obras.buscar_ts_theme(catalogo_obras.raiz(url), titulo)
+
+    def url_da_fonte(self, url: str, slug: str) -> str:
+        return catalogo_obras.url_absoluta_ou(url, slug, lambda s: f"{catalogo_obras.raiz(url)}/manga/{s}/")
 
 
 # --- A2b. mgread (tema "init-manga", distinto do ts_theme) ------------------
@@ -519,6 +534,20 @@ class MadaraAdapter(SourceAdapter):
             disponivel_em=disponivel_em,
             id_externo=id_externo,
         )
+
+    # --- Catálogo e busca (ver catalogo_obras.py) ---------------------------
+    # Busca do tema (?s=<termo>&post_type=wp-manga); com termo vazio e
+    # /page/N/ ela lista o acervo inteiro, sem depender da pasta das obras.
+
+    def listar_catalogo(self, url: str) -> list[tuple[str, str]]:
+        base = catalogo_obras.raiz(url)
+        return catalogo_obras.em_cache((self.id, base), lambda: catalogo_obras.catalogo_madara(base))
+
+    def buscar(self, url: str, titulo: str) -> list[tuple[str, str]]:
+        return catalogo_obras.buscar_madara(catalogo_obras.raiz(url), titulo)
+
+    def url_da_fonte(self, url: str, slug: str) -> str:
+        return catalogo_obras.url_absoluta_ou(url, slug, lambda s: f"{catalogo_obras.raiz(url)}/manga/{s}/")
 
 
 # --- A4. vymanga (Laravel, single-site) -------------------------------------
@@ -841,7 +870,7 @@ class MagustoonAdapter(SourceAdapter):
     display_name = "Magus Toon (Astro, /series/<slug>/chapter-<N>)"
     access_strategy_padrao = ACCESS_HTTP
     reconhecimento = "Host magustoon, or /_vcomics/ Astro bundle in the HTML"
-    dependencias_externas = ()
+    dependencias_externas = ("Site API on the api.<domain> subdomain (search only, when the site has it)",)
 
     def _slug_da_url(self, url: str) -> str | None:
         partes = [p for p in urlparse(url).path.split("/") if p]
@@ -900,6 +929,28 @@ class MagustoonAdapter(SourceAdapter):
             link_capitulo=f"{p.scheme}://{p.netloc}{href}",
             tipo_detectado=detectar_tipo(raw.url, raw.text),
         )
+
+    # --- Catálogo e busca (ver catalogo_obras.py) ---------------------------
+    # Catálogo pelo sitemap de séries: /sitemaps/series.xml no magustoon e
+    # /series-sitemap.xml no nyxscans (mesmo motor desde dez/2026). Busca pela
+    # API api.<host>/api/posts?searchTerm= quando ela responde (nyxscans); a
+    # do magustoon foi desligada (404), e aí a busca devolve o catálogo.
+
+    _SITEMAPS = ("/sitemaps/series.xml", "/series-sitemap.xml")
+
+    def listar_catalogo(self, url: str) -> list[tuple[str, str]]:
+        base = catalogo_obras.raiz(url)
+        return catalogo_obras.em_cache(
+            (self.id, base), lambda: catalogo_obras.catalogo_por_sitemap(base, self._SITEMAPS)
+        )
+
+    def buscar(self, url: str, titulo: str) -> list[tuple[str, str]]:
+        host = host_de_url(url)
+        achados = buscar_candidatos_cms({"site": f"https://{host}", "api": f"https://api.{host}"}, titulo)
+        return achados or self.listar_catalogo(url)
+
+    def url_da_fonte(self, url: str, slug: str) -> str:
+        return catalogo_obras.url_absoluta_ou(url, slug, lambda s: f"{catalogo_obras.raiz(url)}/series/{s}")
 
 
 # --- A7. comix (React Query initial-data) -----------------------------------
