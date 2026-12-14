@@ -43,7 +43,7 @@ vi.mock('../lib/supabaseClient', () => {
 
 const { createObra, createFonte, criarObraComFontes } = await import('../db/repo');
 const { db } = await import('../db/localDb');
-const { syncNow, hardSync, comLimiteDeTempo } = await import('./sync');
+const { syncNow, hardSync, comLimiteDeTempo, mesmoRegistro } = await import('./sync');
 
 const obraBase = {
   tipo: 'Manhwa', titulo: 'T', titulos_alternativos: null, autor: null, artistas: null, capa_url: null,
@@ -167,6 +167,39 @@ describe('sync x escrita local concorrente', () => {
     servidor.reader_capitulos = [];
     await hardSync();
     expect(await db.reader_capitulos.count()).toBeGreaterThan(0);
+  });
+
+  it('pull de fontes só regrava as linhas que mudaram no servidor', async () => {
+    servidor.fontes.push({ id: 'a', obra_id: 'o', url: 'a' }, { id: 'b', obra_id: 'o', url: 'b' });
+    await syncNow();
+    const espiao = vi.spyOn(db.fontes, 'bulkPut');
+    servidor.fontes[1] = { ...servidor.fontes[1], url: 'b2' };
+    await syncNow();
+    const gravadas = espiao.mock.calls.flatMap((c) => (c[0] as readonly { id: string }[]).map((r) => r.id));
+    espiao.mockRestore();
+    expect(gravadas).toEqual(['b']);
+    expect((await db.fontes.get('b'))?.url).toBe('b2');
+  });
+
+  it('mesmoRegistro ignora a ordem das chaves e detecta mudança de valor', () => {
+    expect(mesmoRegistro({ a: 1, b: [1, 2] }, { b: [1, 2], a: 1 })).toBe(true);
+    expect(mesmoRegistro({ a: 1, b: null }, { a: 1 })).toBe(false);
+    expect(mesmoRegistro({ a: 1 }, { a: 2 })).toBe(false);
+    expect(mesmoRegistro(undefined, { a: 1 })).toBe(false);
+  });
+
+  it('aba escondida não inicia ciclo de sync', async () => {
+    vi.stubGlobal('document', { visibilityState: 'hidden' });
+    try {
+      servidor.obras.push({ id: 'o1', titulo: 'x', atualizado_em: '2026-01-01T00:00:00Z' });
+      expect(await syncNow()).toEqual({ ok: false, error: 'hidden' });
+      expect(await db.obras.count()).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubGlobal('navigator', { onLine: true });
+    }
+    expect((await syncNow()).ok).toBe(true);
+    expect(await db.obras.count()).toBe(1);
   });
 
   it('ciclo que nunca responde é liberado pelo limite de tempo', async () => {
