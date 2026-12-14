@@ -332,13 +332,14 @@
 /* Selo "New" (imagem do bucket icons, UI/Icon New.png) no canto da capa. */
 .badge-novo-capitulo {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 6px;
+  right: 6px;
   display: flex;
   pointer-events: none;
 }
+/* Altura do antigo selo de texto "new ch." (11px + padding = ~19px). */
 .icone-novo-capitulo {
-  width: 44px;
+  width: 34px;
   height: auto;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
 }
