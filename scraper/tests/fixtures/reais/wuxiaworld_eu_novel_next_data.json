@@ -1,0 +1,51 @@
+{
+  "_comentario": "Recorte REAL do __NEXT_DATA__ (props.pageProps) de https://wuxiaworld.eu/novel/actually-i-was-the-real-one (Next.js pages router), capturado em 2026-12-14 pelo Chrome da Mariana. novel.sourceChapterCount dá o total (183); toc.items é paginado de 100 em 100 em ordem asc (ranges); os links de leitura são /chapter/<slug>-<N> (maior N na página 182). Itens 'similar' trazem latestChapterNumber/latestChapterTitle. Mantidos 3 itens do toc.",
+  "props": {
+    "pageProps": {
+      "novel": {
+        "id": 9263,
+        "slug": "actually-i-was-the-real-one",
+        "title": "Actually, I was the Real One",
+        "status": "COMPLETED",
+        "sourceChapterCount": 183
+      },
+      "toc": {
+        "items": [
+          {
+            "number": 1,
+            "title": "CH 1.10",
+            "createdAt": "2022-10-11T09:48:32.933Z"
+          },
+          {
+            "number": 2,
+            "title": "CH 1.11",
+            "createdAt": "2022-10-11T09:48:33.257Z"
+          },
+          {
+            "number": 100,
+            "title": "CH 95",
+            "createdAt": "2022-10-11T09:48:43.003Z"
+          }
+        ],
+        "range": {
+          "page": 1,
+          "from": 1,
+          "to": 100
+        },
+        "ranges": [
+          {
+            "page": 1,
+            "from": 1,
+            "to": 100
+          },
+          {
+            "page": 2,
+            "from": 101,
+            "to": 200
+          }
+        ],
+        "order": "asc"
+      }
+    }
+  }
+}

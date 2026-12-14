@@ -1,0 +1,18 @@
+{
+  "_comentario": "Recorte REAL do __NEXT_DATA__ de uma página https://manta.net/en/series/<slug>?seriesId=<id> (Next.js pages router), capturado em 2026-12-14 pelo Chrome da Mariana. A lista de episódios vem inteira em props.pageProps.initialSeries.episodes (21 na série testada), com 'ord' (número), 'openAt' e 'lockData' (state 40 + buyOption = pago). Mantido só o último episódio. ATENÇÃO: sem o parâmetro seriesId a página dá 404 ('page not found') — é o caso das fontes cadastradas hoje (ex.: /en/series/garden-of-may).",
+  "props": {
+    "pageProps": {
+      "initialSeries": {
+        "episodes": [
+          {
+            "id": 225666,
+            "ord": 21,
+            "state": 200,
+            "openAt": "2026-12-10T05:00:00+00:00",
+            "lockData": {"buyOption": {"price": 60}, "rentOption": null, "state": 40}
+          }
+        ]
+      }
+    }
+  }
+}
