@@ -313,6 +313,7 @@ begin
   return new;
 end;
 $$ language plpgsql;
+alter function set_atualizado_em() set search_path = ''; -- migration 0031
 
 create trigger trg_obras_atualizado_em
 before insert or update on obras

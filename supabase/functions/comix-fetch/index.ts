@@ -16,8 +16,10 @@
 // devolve JSON.
 //
 // Body esperado: { "url": "https://comix.to/title/<hid>-<slug>" }
-// A autenticação já é garantida pelo Supabase (valida o JWT antes de
-// invocar a função) — nenhuma checagem própria aqui.
+// Exige usuária logada (exigirUsuaria, ver _shared/autenticacao.ts): o
+// verify_jwt do Supabase sozinho aceita também a chave anon pública.
+
+import { exigirUsuaria } from '../_shared/autenticacao.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -56,6 +58,10 @@ const TIMEOUT_MS = 15000;
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
+  }
+
+  if (!(await exigirUsuaria(req))) {
+    return jsonResponse({ error: 'login necessário' }, 401);
   }
 
   let url: string | undefined;

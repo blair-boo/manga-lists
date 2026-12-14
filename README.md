@@ -161,7 +161,16 @@ exportar de novo mais tarde, etc.
 ```bash
 supabase functions deploy scraper-control   # dispara/cancela os workflows do GitHub Actions (secret GH_ACTIONS_TOKEN)
 supabase functions deploy comix-fetch       # busca páginas de título do comix.to (sem secrets — ver supabase/functions/comix-fetch/README.md)
+supabase functions deploy image-proxy       # baixa imagens de terceiros para a aba Images
 ```
+
+Todas exigem usuária logada: o `verify_jwt` do Supabase aceita também a chave
+anon pública (que vai no bundle), então cada função confere a sessão no Auth
+com `exigirUsuaria` (`supabase/functions/_shared/autenticacao.ts`). Função nova
+chama `exigirUsuaria` logo depois do `OPTIONS`.
+
+O `GH_ACTIONS_TOKEN` deve ser um token fine-grained só deste repositório, só com
+a permissão **Actions: Read and write**.
 
 ## 9. Aba Reader (download/leitura de novels)
 

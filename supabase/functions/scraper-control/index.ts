@@ -1,11 +1,14 @@
 // Edge Function: inicia/para os workflows do scraper no GitHub Actions.
 //
 // O token do GitHub (GH_ACTIONS_TOKEN) fica só aqui no servidor, nunca é
-// exposto ao navegador. Exige usuária autenticada (Supabase já valida o JWT
-// antes de invocar esta função).
+// exposto ao navegador. Exige usuária logada: o verify_jwt do Supabase aceita
+// também a chave anon pública, então a checagem de verdade é exigirUsuaria
+// (ver _shared/autenticacao.ts).
 //
 // Body esperado: { "acao": "start" | "stop", "alvo": "capitulos" | "obras" | "fontes" | "designar" | "novelupdates",
 //                  "opcoes"?: { [input do workflow]: string } }  (só no start; vira `inputs` do workflow_dispatch)
+
+import { exigirUsuaria } from '../_shared/autenticacao.ts';
 
 const GITHUB_OWNER = 'blair-boo';
 const GITHUB_REPO = 'manga-lists';
@@ -35,6 +38,10 @@ function jsonResponse(body: unknown, status = 200): Response {
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
+  }
+
+  if (!(await exigirUsuaria(req))) {
+    return jsonResponse({ error: 'login necessário' }, 401);
   }
 
   let acao: string;
@@ -84,7 +91,8 @@ Deno.serve(async (req: Request) => {
         }
       );
       if (!resp.ok) {
-        return jsonResponse({ error: `GitHub respondeu ${resp.status}: ${await resp.text()}` }, 502);
+        console.error('dispatch falhou', resp.status, await resp.text());
+        return jsonResponse({ error: `GitHub respondeu ${resp.status}` }, 502);
       }
       return jsonResponse({ ok: true });
     }
@@ -95,7 +103,8 @@ Deno.serve(async (req: Request) => {
       { headers: ghHeaders }
     );
     if (!runsResp.ok) {
-      return jsonResponse({ error: `GitHub respondeu ${runsResp.status}: ${await runsResp.text()}` }, 502);
+      console.error('listar runs falhou', runsResp.status, await runsResp.text());
+      return jsonResponse({ error: `GitHub respondeu ${runsResp.status}` }, 502);
     }
     const runsData = await runsResp.json();
     const ultimaRun = runsData.workflow_runs?.[0];
@@ -111,7 +120,8 @@ Deno.serve(async (req: Request) => {
       { method: 'POST', headers: ghHeaders }
     );
     if (!cancelResp.ok) {
-      return jsonResponse({ error: `GitHub respondeu ${cancelResp.status}: ${await cancelResp.text()}` }, 502);
+      console.error('cancelar run falhou', cancelResp.status, await cancelResp.text());
+      return jsonResponse({ error: `GitHub respondeu ${cancelResp.status}` }, 502);
     }
     return jsonResponse({ ok: true });
   } catch (err) {
