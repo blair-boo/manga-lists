@@ -24,14 +24,13 @@ function formatarDeteccao(iso: string | null): string {
 }
 
 /**
- * Aviso de que as chaves das APIs de scraping precisam voltar.
+ * Aviso de que o comix voltou a barrar o scraper.
  *
- * Elas estão em stand-by (SCRAPING_API_STANDBY nos workflows): o caminho pago
- * continua no código, mas não é tentado, porque os sites que dependiam dele
- * voltaram a responder no acesso direto. O risco de desligar assim é o scraper
- * parar em silêncio se o bloqueio voltar — este banner é o que fecha esse
- * buraco. Só aparece quando uma run registrou bloqueio direto num domínio
- * configurado; no estado normal não renderiza nada.
+ * As APIs pagas de scraping que contornavam o Cloudflare do comix foram
+ * removidas em 14/12/2026 (o comix responde direto desde agosto). O risco é o
+ * scraper parar em silêncio se o bloqueio voltar: este banner fecha esse
+ * buraco. Só aparece quando uma run registrou bloqueio num domínio do comix
+ * (scraper/vigia_bloqueio.py); no estado normal não renderiza nada.
  */
 export function AlertaScrapingApi() {
   const [alerta, setAlerta] = useState<AlertaScrapingApi | null>(null);
@@ -54,18 +53,17 @@ export function AlertaScrapingApi() {
 
   return (
     <div className="alerta-scraping-api" role="alert">
-      <strong className="alerta-scraping-api-titulo">Scraping API keys need renewing</strong>
+      <strong className="alerta-scraping-api-titulo">Comix is blocking the scraper</strong>
       <ul className="alerta-scraping-api-hosts">
         {alerta.hosts.map(({ host, motivo }) => (
           <li key={host}>
-            <strong>{host}</strong> — {motivo}
+            <strong>{host}</strong>: {motivo}
           </li>
         ))}
       </ul>
       <p className="alerta-scraping-api-texto">
         The scraper can't read {alerta.hosts.length === 1 ? 'this site' : 'these sites'} through direct access
-        anymore. Renew the ScraperAPI / ScrapingBee / scrape.do secrets and remove{' '}
-        <code>SCRAPING_API_STANDBY</code> from the scraper workflows to switch the paid path back on.
+        anymore, so new chapters from comix won't show up until this is fixed.
         {alerta.detectadoEm && <> Detected {formatarDeteccao(alerta.detectadoEm)}.</>}
       </p>
     </div>

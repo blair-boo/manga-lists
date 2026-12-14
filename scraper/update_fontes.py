@@ -15,13 +15,13 @@ import traceback
 from datetime import datetime, timezone
 
 import saude
-import scraping_api
+import vigia_bloqueio
 from adapter_base import fetch_http
 from adapters import REGISTRY, STATUS_OK, carregar_designacoes, resolver_access_strategy
 from common import (
     SITES_NEXTJS_CMS,
     buscar_todas,
-    registrar_alerta_scraping_api,
+    registrar_alerta_bloqueio,
     extrair_maior_capitulo,
     finalizar_run,
     get_supabase,
@@ -217,14 +217,14 @@ def executar(supabase) -> None:
                 supabase, grupo, designacoes, base_por_site, capitulos_por_obra, status_por_obra
             )
             total_falhas += falhas
-            # Domínio roteável que parou de entregar capítulo em massa entra no
+            # Domínio vigiado (comix) que parou de entregar capítulo em massa entra no
             # alerta mesmo sem ter havido bloqueio explícito (ver
             # avaliar_taxa_sem_capitulo). Nos demais domínios é no-op.
             resumo = {"verificadas": len(grupo), "falhas": falhas, "sem_capitulo": sem_capitulo}
             status = "concluido" if falhas == 0 else "erro"
             mensagem = None if falhas == 0 else f"{falhas} fonte(s) falharam ao verificar"
             if dominio:
-                scraping_api.avaliar_taxa_sem_capitulo(dominio, len(grupo), sem_capitulo)
+                vigia_bloqueio.avaliar_taxa_sem_capitulo(dominio, len(grupo), sem_capitulo)
                 # Saúde do domínio: "concluido" sozinho não diz se veio
                 # capítulo. Domínio com adaptador que parou de entregar vira
                 # 'alerta', com o adaptador no texto pra saber qual quebrou.
@@ -261,7 +261,7 @@ def executar(supabase) -> None:
                 "status_publicacao_manual", False
             ).execute()
 
-    registrar_alerta_scraping_api(supabase, "capitulos")
+    registrar_alerta_bloqueio(supabase, "capitulos")
 
     print(f"Concluído. {total_falhas} falha(s) de {len(fontes)} fontes.")
 

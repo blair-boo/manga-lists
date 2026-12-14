@@ -1,28 +1,27 @@
-/** Chave em `configuracoes_scraper` — espelha CHAVE_ALERTA_SCRAPING_API (scraper/common.py). */
+/** Chave em `configuracoes_scraper` — espelha CHAVE_ALERTA_BLOQUEIO (scraper/common.py). */
 export const CHAVE_ALERTA_SCRAPING_API = 'scraping_api_alerta';
 
 export interface HostBloqueado {
   host: string;
-  /** Por que a run entendeu que o caminho pago faz falta ali: bloqueio explícito
+  /** Por que a run entendeu que o comix barrou o scraper: bloqueio explícito
    *  (403/challenge) ou queda em massa de capítulos encontrados. */
   motivo: string;
 }
 
 export interface AlertaScrapingApi {
-  /** Domínios que precisam do caminho pago, com o motivo de cada um. */
+  /** Domínios do comix que barraram o scraper, com o motivo de cada um. */
   hosts: HostBloqueado[];
   /** Quando a run mais recente detectou (ISO), ou null se o registro veio sem data. */
   detectadoEm: string | null;
 }
 
 /**
- * Traduz o jsonb gravado por `registrar_alerta_scraping_api` (scraper/common.py)
+ * Traduz o jsonb gravado por `registrar_alerta_bloqueio` (scraper/common.py)
  * no que a tela precisa. Formato salvo, uma chave por estágio:
  *
  *   { "capitulos": { "hosts": {"comix.to": "HTTP 403 …"}, "em": "2026-…" }, … }
  *
- * Devolve null quando nada precisa de renovação — é o caso normal, com os
- * providers em stand-by e os sites respondendo direto. Este módulo é puro
+ * Devolve null quando nada foi barrado, que é o caso normal. Este módulo é puro
  * (sem rede/banco) pra ser testável direto — a leitura mora no componente,
  * mesmo arranjo de obra.ts (puro) x salvarObra.ts (grava).
  */

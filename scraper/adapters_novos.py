@@ -35,6 +35,7 @@ from adapter_base import (
     STATUS_VAZIA,
     chave_capitulo,
     desempatar_chaves,
+    fetch_curl_cffi,
     fetch_http,
 )
 from common import host_de_url, http_get
@@ -385,16 +386,18 @@ class MadaraAdapter(SourceAdapter):
         fetcher = FETCHERS.get(access_strategy, fetch_http)
         if fetcher is not fetch_http:
             return fetcher(ajax_url)
+        cabecalhos = {"X-Requested-With": "XMLHttpRequest", "User-Agent": "Mozilla/5.0"}
         try:
-            resp = requests.post(
-                ajax_url,
-                headers={"X-Requested-With": "XMLHttpRequest", "User-Agent": "Mozilla/5.0"},
-                timeout=20,
-            )
+            resp = requests.post(ajax_url, headers=cabecalhos, timeout=20)
         except requests.RequestException as exc:
             bloqueado = "403" in str(exc) or "cloudflare" in str(exc).lower()
             return RawContent("acesso_bloqueado" if bloqueado else "erro", ajax_url, diagnostico=str(exc))
         if resp.status_code in (403, 503):
+            # Alguns Madara barram o cliente Python no Actions e abrem no Chrome
+            # (manhwatop, kissmanga.in, ateliersolaris): tenta imitando o Chrome.
+            via_cffi = fetch_curl_cffi(ajax_url, metodo="POST", headers={"X-Requested-With": "XMLHttpRequest"})
+            if via_cffi is not None:
+                return via_cffi
             return RawContent("acesso_bloqueado", ajax_url, diagnostico=f"HTTP {resp.status_code}")
         if not resp.ok:
             return RawContent("erro", ajax_url, diagnostico=f"HTTP {resp.status_code}")
@@ -1189,7 +1192,8 @@ class ComixAdapter(SourceAdapter):
     display_name = "Comix (initial-data / React Query)"
     access_strategy_padrao = ACCESS_HTTP
     reconhecimento = "manga/detail data in the page's initial-data"
-    dependencias_externas = ('Paid scraping APIs (ScraperAPI, ScrapingBee, scrape.do), optional and on stand-by',)
+    # As APIs pagas de scraping saíram em 14/12/2026 (o comix responde direto).
+    dependencias_externas = ()
 
     # --- leitura do blob ---------------------------------------------------
 
@@ -1436,14 +1440,26 @@ class ComixAdapter(SourceAdapter):
         return urljoin(self._base(url) + "/", slug.lstrip("/"))
 
 
-# --- Temple Scan (templetoons.com, Next.js atrás de Turnstile) --------------
+# --- Temple Scan (templecomic.com, antes templetoons.com) ---------------------
 
-_TEMPLE_HOST = "templetoons.com"
+# Em dez/2026 o templetoons.com passou a redirecionar (301) pra HOME do
+# templecomic.com, com as mesmas URLs de obra (/comic/<slug>). O host antigo
+# continua aceito e é reescrito pro novo antes do GET (ver _temple_url).
+_TEMPLE_HOST = "templecomic.com"
+_TEMPLE_HOSTS = ("templecomic.com", "templetoons.com")
 # Grupos: slug, trecho final da URL (com o id numérico à frente nas obras antigas,
 # ex. "15574-chapter-12"), número do capítulo.
 _TEMPLE_CAP_RE = re.compile(r'href="/comic/([^"/]+)/((?:\d+-)?chapter-(\d+(?:-\d+)?))"')
-_TEMPLE_SITEMAP_RE = re.compile(r"<loc>https://templetoons\.com/comic/([^/<]+)</loc>")
+_TEMPLE_SITEMAP_RE = re.compile(r"<loc>https://(?:www\.)?temple[a-z]+\.com/comic/([^/<]+)</loc>")
 _TEMPLE_STATUS = {"ongoing": "Ongoing", "completed": "Completed", "hiatus": "Hiatus", "dropped": "Canceled"}
+
+
+def _temple_url(url: str) -> str:
+    """Troca o host antigo (templetoons.com) pelo atual, mantendo caminho e query."""
+    p = urlparse(url)
+    if host_de_url(url) in _TEMPLE_HOSTS and host_de_url(url) != _TEMPLE_HOST:
+        return p._replace(netloc=_TEMPLE_HOST).geturl()
+    return url
 
 
 def _temple_numero(texto: str) -> float:
@@ -1490,18 +1506,18 @@ class TempletoonsAdapter(SourceAdapter):
     """
 
     id = "templetoons"
-    display_name = "Temple Scan (templetoons.com, Next.js)"
+    display_name = "Temple Scan (templecomic.com, Next.js)"
     access_strategy_padrao = ACCESS_HTTP
-    reconhecimento = "Host templetoons.com"
+    reconhecimento = "Host templecomic.com (or the old templetoons.com)"
     dependencias_externas = ('curl_cffi library (imitates Chrome to pass Turnstile)',)
 
     def matches(self, url: str) -> bool:
-        return host_de_url(url) == _TEMPLE_HOST
+        return host_de_url(url) in _TEMPLE_HOSTS
 
     def fetch(self, url: str, access_strategy: str) -> RawContent:
         # O acesso é sempre via curl_cffi; a estratégia do domínio fica 'http'
         # pra os estágios de catálogo/descoberta (que só rodam com 'http') o usarem.
-        return _fetch_curl_cffi(url)
+        return _fetch_curl_cffi(_temple_url(url))
 
     def parse(self, raw: RawContent) -> ParseResult:
         if raw.status == "acesso_bloqueado":

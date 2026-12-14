@@ -60,7 +60,8 @@ def _tem_forma_posts(data) -> bool:
 class CmsGenericoAdapter(SourceAdapter):
     """
     CMS Next.js com páginas /series/{slug} (capítulos embutidos no payload RSC) e
-    API pública api.{dominio}/api/posts. Cobre nyxscans e qualquer site do mesmo
+    API pública api.{dominio}/api/posts. Cobria o nyxscans (que em dez/2026 passou
+    pro frontend do magustoon) e qualquer site do mesmo
     motor — inclusive ezmanga (mesmo parser; o que muda no ezmanga é só o acesso,
     resolvido por access_strategy no domínio).
     """
