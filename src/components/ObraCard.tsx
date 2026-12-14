@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { StatusScraper } from './StatusScraper';
-import { IconeLivro } from './Icones';
+import { IconeLivro, IconeNovoCapitulo } from './Icones';
 import { FavoritoBotao } from './FavoritoBotao';
 import { NostalgicBotao } from './NostalgicBotao';
 import {
@@ -168,7 +168,11 @@ export function ObraCard({ obra, fontes, sitesAtivos, modoEdicao }: Props) {
       ) : (
         <div className="obra-card-capa-placeholder">{obra.titulo.slice(0, 1).toUpperCase()}</div>
       )}
-      {novoCapitulo && <span className="badge-novo-capitulo">new ch.</span>}
+      {novoCapitulo && (
+        <span className="badge-novo-capitulo">
+          <IconeNovoCapitulo />
+        </span>
+      )}
     </>
   );
 

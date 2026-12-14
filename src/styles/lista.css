@@ -329,17 +329,18 @@
   background: linear-gradient(135deg, #f0b06f, #b0803f);
 }
 
+/* Selo "New" (imagem do bucket icons, UI/Icon New.png) no canto da capa. */
 .badge-novo-capitulo {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  background: var(--ok);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 4px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  top: 4px;
+  right: 4px;
+  display: flex;
+  pointer-events: none;
+}
+.icone-novo-capitulo {
+  width: 44px;
+  height: auto;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
 }
 
 .obra-card-barra {

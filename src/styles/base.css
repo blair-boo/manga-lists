@@ -63,9 +63,6 @@
   --shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 
-:root[data-theme='dark'] .badge-novo-capitulo {
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
-}
 
 * {
   box-sizing: border-box;

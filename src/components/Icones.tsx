@@ -2,14 +2,15 @@
 // (handle de arraste e botão de editar ordem). Sem biblioteca de ícones só
 // pra isso. currentColor herda a cor do botão.
 
-import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabaseClient';
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabaseClient";
 
-const ICONS_BUCKET = 'icons';
+const ICONS_BUCKET = "icons";
 const TAMANHO_ICONE_SUPABASE = 20;
 
 function urlIconeSupabase(arquivo: string): string {
-  return supabase.storage.from(ICONS_BUCKET).getPublicUrl(arquivo).data.publicUrl;
+  return supabase.storage.from(ICONS_BUCKET).getPublicUrl(arquivo).data
+    .publicUrl;
 }
 
 /** Ícone "pintado" via mask (mesma técnica da aba Tests): puxa o SVG do
@@ -33,13 +34,13 @@ function IconeMascarado({ arquivo }: { arquivo: string }) {
 const base = {
   width: 16,
   height: 16,
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
   strokeWidth: 2,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-  'aria-hidden': true,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
 };
 
 export function IconeX() {
@@ -214,7 +215,7 @@ function buscarSvgTexto(arquivo: string): Promise<string> {
  * pra currentColor. "currentcolor" (minúsculo, sem espaço) já é válido
  * (palavras-chave CSS não diferenciam maiúscula/minúscula). */
 export function normalizarSvgCurrentColor(texto: string): string {
-  return texto.replace(/current\s*color/gi, 'currentColor');
+  return texto.replace(/current\s*color/gi, "currentColor");
 }
 
 /**
@@ -230,7 +231,15 @@ export function normalizarSvgCurrentColor(texto: string): string {
  * dangerouslySetInnerHTML é seguro aqui: o conteúdo vem do bucket "icons" da
  * própria dona (não é upload de usuário nem dado de terceiro).
  */
-function IconeSvgInline({ arquivo, largura, altura }: { arquivo: string; largura: number; altura: number }) {
+function IconeSvgInline({
+  arquivo,
+  largura,
+  altura,
+}: {
+  arquivo: string;
+  largura: number;
+  altura: number;
+}) {
   const [svg, setSvg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -255,20 +264,32 @@ function IconeSvgInline({ arquivo, largura, altura }: { arquivo: string; largura
 }
 
 // Nomes dos arquivos no bucket "icons".
-const ARQUIVO_MODO_EDICAO = 'mini-mouse-inverted.svg';
-const ARQUIVO_SAIR_MODO_EDICAO = 'mini-mouse-no-inverted.svg';
+const ARQUIVO_MODO_EDICAO = "mini-mouse-inverted.svg";
+const ARQUIVO_SAIR_MODO_EDICAO = "mini-mouse-no-inverted.svg";
 
 const RATO_ENTRAR_TAMANHO = 30;
 const RATO_SAIR_TAMANHO = 40;
 
 /** Rato: entrar no Edit mode da aba List. */
 export function IconeModoEdicao() {
-  return <IconeSvgInline arquivo={ARQUIVO_MODO_EDICAO} largura={RATO_ENTRAR_TAMANHO} altura={RATO_ENTRAR_TAMANHO} />;
+  return (
+    <IconeSvgInline
+      arquivo={ARQUIVO_MODO_EDICAO}
+      largura={RATO_ENTRAR_TAMANHO}
+      altura={RATO_ENTRAR_TAMANHO}
+    />
+  );
 }
 
 /** Rato riscado: sair do Edit mode (usado no header e no botão flutuante). */
 export function IconeSairModoEdicao() {
-  return <IconeSvgInline arquivo={ARQUIVO_SAIR_MODO_EDICAO} largura={RATO_SAIR_TAMANHO} altura={RATO_SAIR_TAMANHO} />;
+  return (
+    <IconeSvgInline
+      arquivo={ARQUIVO_SAIR_MODO_EDICAO}
+      largura={RATO_SAIR_TAMANHO}
+      altura={RATO_SAIR_TAMANHO}
+    />
+  );
 }
 
 /** Sparkle — botão de favoritar (lista e página da obra). Colorido via
@@ -290,7 +311,7 @@ export function IconeNostalgic() {
   );
 }
 
-const ARQUIVO_VOLTAR_TOPO = 'w-color/star-up-f5ae0a.svg';
+const ARQUIVO_VOLTAR_TOPO = "w-color/star-up-f5ae0a.svg";
 const VOLTAR_TOPO_TAMANHO = 40;
 
 /** Seta "voltar ao topo" (lista): SVG com duas cores — amarelo fixo embutido
@@ -298,14 +319,35 @@ const VOLTAR_TOPO_TAMANHO = 40;
  * via .btn-icone) e assim acompanha o tema claro/escuro. Precisa ser inline
  * (não <img>, que isola o SVG e mata o currentColor) — mesma técnica do rato. */
 export function IconeVoltarTopo() {
-  return <IconeSvgInline arquivo={ARQUIVO_VOLTAR_TOPO} largura={VOLTAR_TOPO_TAMANHO} altura={VOLTAR_TOPO_TAMANHO} />;
+  return (
+    <IconeSvgInline
+      arquivo={ARQUIVO_VOLTAR_TOPO}
+      largura={VOLTAR_TOPO_TAMANHO}
+      altura={VOLTAR_TOPO_TAMANHO}
+    />
+  );
 }
 
 /** Ícone com cor PRÓPRIA (arquivo já colorido no Storage, pasta w-color/) —
  * renderizado via <img> em vez de mask, pra não perder a cor original. Fica
  * acinzentado (via filtro CSS, classe do botão pai) quando não há link. */
-export function IconeColorido({ arquivo, tamanho = 20 }: { arquivo: string; tamanho?: number }) {
-  return <img className="icone-colorido" src={urlIconeSupabase(arquivo)} alt="" width={tamanho} height={tamanho} loading="lazy" />;
+export function IconeColorido({
+  arquivo,
+  tamanho = 20,
+}: {
+  arquivo: string;
+  tamanho?: number;
+}) {
+  return (
+    <img
+      className="icone-colorido"
+      src={urlIconeSupabase(arquivo)}
+      alt=""
+      width={tamanho}
+      height={tamanho}
+      loading="lazy"
+    />
+  );
 }
 
 /** Copiar — botão de copiar o título pro clipboard (Edit mode, linha do título). */
@@ -333,4 +375,18 @@ export function IconeImagem() {
  * adaptador parou, degradou ou falhou no reteste, em "Approved domains". */
 export function IconeAtencao() {
   return <IconeColorido arquivo="UI/Icon Warning.png" tamanho={16} />;
+}
+
+/** Selo "New" (arquivo colorido do Storage) — capa de obra com capítulo novo.
+ * Mais largo que alto, por isso não usa o IconeColorido (quadrado). */
+export function IconeNovoCapitulo() {
+  return (
+    <img
+      className="icone-novo-capitulo"
+      src={urlIconeSupabase("UI/Icon New.png")}
+      alt="New chapter"
+      title="New chapter"
+      loading="lazy"
+    />
+  );
 }
