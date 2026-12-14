@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capacidadesDoAdaptador, fichaDoAdaptador, nomeDoAdaptador, precisaAtencao } from './adaptadores';
+import { capacidadesDoAdaptador, fichaDoAdaptador, motivoAtencao, nomeDoAdaptador, precisaAtencao } from './adaptadores';
 import type { SiteSuportado } from '../types';
 
 function site(parcial: Partial<SiteSuportado>): SiteSuportado {
@@ -42,5 +42,15 @@ describe('precisaAtencao', () => {
   it('não conta domínio sem adaptador nem plataforma sem scraper', () => {
     expect(precisaAtencao(site({ adaptador: null, saude: 'sem_adaptador' }))).toBe(false);
     expect(precisaAtencao(site({ sem_scraper: true, saude: 'parado' }))).toBe(false);
+  });
+});
+
+describe('motivoAtencao', () => {
+  it('explica o problema no tooltip', () => {
+    expect(motivoAtencao(site({ saude: 'parado' }))).toMatch(/stopped/);
+    expect(
+      motivoAtencao(site({ saude: 'ok', reteste: { em: '', adaptador: 'madara', ok: false, status: 'x', diagnostico: 'HTTP 403' } }))
+    ).toBe('Weekly adapter check failed: HTTP 403');
+    expect(motivoAtencao(site({ saude: 'ok' }))).toBe('');
   });
 });

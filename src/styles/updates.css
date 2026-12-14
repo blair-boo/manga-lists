@@ -919,3 +919,9 @@
   font-size: 11px;
   color: var(--accent);
 }
+
+/* Ícone de atenção à esquerda do nome do domínio com problema */
+.site-atencao {
+  display: inline-flex;
+  flex-shrink: 0;
+}

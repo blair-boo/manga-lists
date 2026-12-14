@@ -328,3 +328,9 @@ export function IconeImagem() {
     </svg>
   );
 }
+
+/** Atenção (triângulo laranja, arquivo colorido do Storage) — domínio cujo
+ * adaptador parou, degradou ou falhou no reteste, em "Approved domains". */
+export function IconeAtencao() {
+  return <IconeColorido arquivo="UI/Icon Warning.png" tamanho={16} />;
+}
