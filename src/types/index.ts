@@ -136,7 +136,8 @@ export type SaudeDominio = 'ok' | 'degradado' | 'parado' | 'sem_adaptador' | 'se
 export interface ResultadoReteste {
   em: string;
   adaptador: string;
-  ok: boolean;
+  /** null = pulado (domínio sem fonte aprovada pra testar). */
+  ok: boolean | null;
   status: string;
   url?: string;
   capitulo?: number | null;

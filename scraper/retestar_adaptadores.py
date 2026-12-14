@@ -11,8 +11,8 @@ o resultado em `sites_suportados.reteste`. A run (tipo 'reteste') termina
 'alerta' quando algum adaptador falha, com a lista "domínio (adaptador)" na
 mensagem.
 
-Sem fonte cadastrada no domínio, testa só se o adaptador ainda reconhece a
-página inicial (`matches`).
+Sem fonte cadastrada no domínio, o teste é pulado (status 'sem_fonte'), sem
+contar como falha.
 
 Uso: python scraper/retestar_adaptadores.py
 """
@@ -42,18 +42,11 @@ def testar_site(site: dict, fonte: dict | None) -> dict:
         return {**base, "ok": False, "status": "adaptador_inexistente", "diagnostico": "adapter id not in REGISTRY"}
 
     if fonte is None:
-        url = site.get("url_base") or f"https://{site['nome']}"
-        try:
-            reconheceu = adapter.matches(url)
-        except Exception as exc:  # noqa: BLE001
-            return {**base, "ok": False, "status": "erro", "url": url, "diagnostico": str(exc)[:300]}
-        return {
-            **base,
-            "ok": reconheceu,
-            "status": "reconheceu" if reconheceu else "nao_reconheceu",
-            "url": url,
-            "diagnostico": None if reconheceu else "adapter no longer recognizes the home page",
-        }
+        # Sem fonte no domínio não há o que testar: a página inicial não serve,
+        # porque vários adaptadores só reconhecem a página de uma obra (ex.:
+        # comix exige o registro manga/detail). Fica registrado como pulado,
+        # sem virar falha.
+        return {**base, "ok": None, "status": "sem_fonte", "diagnostico": "no approved source on this domain to test"}
 
     url = resolver_url(fonte["url"], site.get("url_base"))
     estrategia = resolver_access_strategy(site.get("access_strategy"), adapter)
@@ -95,9 +88,9 @@ def executar(supabase) -> tuple[int, list[str]]:
         host = host_de_url(site.get("url_base") or f"https://{site['nome']}")
         resultado = testar_site(site, escolher_fonte(fontes, host))
         supabase.table("sites_suportados").update({"reteste": resultado}).eq("id", site["id"]).execute()
-        marca = "ok" if resultado["ok"] else "FALHOU"
+        marca = {True: "ok", False: "FALHOU", None: "pulado"}[resultado["ok"]]
         print(f"  {site['nome']} ({site['adaptador']}): {marca} {resultado.get('status')} {resultado.get('diagnostico') or ''}")
-        if not resultado["ok"]:
+        if resultado["ok"] is False:
             falhas.append(f"{site['nome']} ({site['adaptador']})")
     return len(sites), falhas
 

@@ -245,7 +245,8 @@ function DetalheSite({
       {site.adaptador && <p>Last chapter found: {formatarDataHora(site.ultimo_sucesso_em ?? null)}</p>}
       {site.reteste && (
         <p>
-          Weekly adapter check: {site.reteste.ok ? 'OK' : 'Failed'} ({formatarDataHora(site.reteste.em)})
+          Weekly adapter check: {site.reteste.ok === null ? 'Skipped' : site.reteste.ok ? 'OK' : 'Failed'} (
+          {formatarDataHora(site.reteste.em)})
           {site.reteste.diagnostico ? `, ${site.reteste.diagnostico}` : ''}
         </p>
       )}
