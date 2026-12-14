@@ -210,6 +210,11 @@ class ParseResult:
     # por traduzir o vocabulário do site pro enum do app — update_fontes.py só
     # propaga o valor já traduzido, sem saber de onde veio.
     status_publicacao_detectado: str | None = None
+    # Último capítulo que dá pra ler sem pagar, nos sites com capítulo pago
+    # (anubis, tapas, manta, tappytoon, luacomic). None = o adaptador não viu
+    # paywall: todo capítulo lançado é livre (update_fontes grava o próprio
+    # ultimo_capitulo). Ver adapters_oficiais.ultimo_livre.
+    ultimo_capitulo_livre: float | None = None
 
 
 # --- Capítulo detectado pela varredura do Reader -----------------------------

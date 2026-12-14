@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { capitulosAtrasados, familiaDeTipo, percentualLido, temNovoCapitulo } from './obra';
+import {
+  capitulosAtrasados,
+  familiaDeTipo,
+  livreSeDiferente,
+  percentualLido,
+  temNovoCapitulo,
+  ultimoLivreDaObra,
+} from './obra';
 import type { Obra } from '../types';
 
 function obraFake(parcial: Partial<Obra>): Obra {
@@ -108,5 +115,27 @@ describe('percentualLido', () => {
 
   it('sem Finished, ainda respeita o teto de 100% (não passa de 100 mesmo lendo além do último detectado)', () => {
     expect(percentualLido(obraFake({ status_leitura: 'Reading', ultimo_capitulo_lancado: 100, capitulo_atual: 500 }))).toBe(100);
+  });
+});
+
+describe('último capítulo livre', () => {
+  it('usa o maior livre entre as fontes, sem passar do lançado', () => {
+    const fontes = [
+      { ultimo_capitulo_detectado: 120, ultimo_capitulo_livre_detectado: 50 }, // tapas, pago depois do 50
+      { ultimo_capitulo_detectado: 100, ultimo_capitulo_livre_detectado: 100 }, // scan sem paywall
+    ];
+    expect(ultimoLivreDaObra(fontes)).toBe(100);
+  });
+
+  it('fonte sem livre gravado conta o detectado (número manual ou anterior à migration)', () => {
+    expect(ultimoLivreDaObra([{ ultimo_capitulo_detectado: 30, ultimo_capitulo_livre_detectado: null }])).toBe(30);
+    expect(ultimoLivreDaObra([])).toBeNull();
+  });
+
+  it('só mostra o livre quando ele é menor que o lançado', () => {
+    expect(livreSeDiferente(416, 318)).toBe(318);
+    expect(livreSeDiferente(416, 416)).toBeNull();
+    expect(livreSeDiferente(416, null)).toBeNull();
+    expect(livreSeDiferente(null, 3)).toBeNull();
   });
 });
