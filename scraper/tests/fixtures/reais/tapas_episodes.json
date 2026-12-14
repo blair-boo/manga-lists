@@ -1,0 +1,20 @@
+{
+  "_comentario": "Recorte REAL da resposta de https://tapas.io/series/275598/episodes?page=1&sort=NEWEST&max_limit=5 (JSON público, 200 sem login), capturado em 2026-12-14 pelo Chrome da Mariana. O id da série (275598) vem no HTML de /series/after-the-frozen-heart-melts/info. Campos reais de data.episodes[0]; só os relevantes foram mantidos. 'scene' é o número de ordem; 'free'/'unlocked' dizem se é pago. Chaves de data: pagination, body, episodes.",
+  "data": {
+    "episodes": [
+      {
+        "id": 3538009,
+        "title": "Episode 79 (Series Finale)",
+        "publish_date": "2025-06-04T16:00:00Z",
+        "scene": 80,
+        "free": false,
+        "early_access": false,
+        "unlocked": false,
+        "free_access": false,
+        "escape_title": "Episode 79 (Series Finale)",
+        "nu": false,
+        "book": false
+      }
+    ]
+  }
+}

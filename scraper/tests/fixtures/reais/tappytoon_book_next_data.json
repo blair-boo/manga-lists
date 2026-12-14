@@ -1,0 +1,22 @@
+{
+  "_comentario": "Recorte REAL do __NEXT_DATA__ de https://www.tappytoon.com/en/book/the-problematic-prince (Next.js pages router com estado Redux), capturado em 2026-12-14 pelo Chrome da Mariana. Os capítulos vêm normalizados em props.initialState.entities.chapters (40 itens, order 0 a 39; 'title' Episode N = order+1). Mantido um capítulo real (order 26, 'Episode 27') com os campos escalares relevantes; na página o maior é order 39 ('Episode 40', isFree false, isAccessible true). O estado também guarda a chamada interna get-chapters-by-comic-id-<id>-asc (params excludes, sort, limit, skipAgeRatingRestriction, locale).",
+  "props": {
+    "initialState": {
+      "entities": {
+        "chapters": {
+          "999522863": {
+            "id": 999522863,
+            "comicId": 578,
+            "order": 26,
+            "title": "Episode 27",
+            "isPublished": true,
+            "isAccessible": true,
+            "isFree": false,
+            "createdAt": "2022-12-20T08:18:52Z",
+            "willAccessibleAt": "2023-05-01T04:00:00Z"
+          }
+        }
+      }
+    }
+  }
+}

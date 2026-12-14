@@ -1,0 +1,14 @@
+{
+  "_comentario": "Recorte REAL de https://atsu.moe/api/manga/page?id=CGDX (JSON público, 200 sem login), a chamada que a própria página /manga/CGDX faz; capturado em 2026-12-14 pelo Chrome da Mariana. mangaPage traz totalChapterCount, hasMoreChapters, lockedChapters e chapters (mais novo primeiro; pode haver o mesmo número de mais de uma scan, por scanlationMangaId). Mantidos os campos relevantes e o primeiro capítulo.",
+  "mangaPage": {
+    "id": "CGDX",
+    "title": "Once an Assassin, Now a Royal Nanny",
+    "totalChapterCount": 40,
+    "distinctChapterCount": 40,
+    "hasMoreChapters": true,
+    "lockedChapters": [],
+    "chapters": [
+      {"id": "pzjHO7", "scanlationMangaId": "cmruxxsr70004qrrrwn9bw3rf", "title": "Chapter 40", "number": 40, "createdAt": 1793844791482, "index": 39, "pageCount": 13, "progress": null}
+    ]
+  }
+}
