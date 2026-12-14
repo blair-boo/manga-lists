@@ -431,8 +431,26 @@ from adapters_novos import (  # noqa: E402
     VymangaAdapter,
 )
 
+from adapters_oficiais import (  # noqa: E402
+    AnubisAdapter,
+    LuacomicAdapter,
+    MantaAdapter,
+    TapasAdapter,
+    TappytoonAdapter,
+    WebtoonsAdapter,
+)
+
 REGISTRY = AdapterRegistry(
     [
+        # Plataformas oficiais e sites com capítulo pago (adapters_oficiais.py):
+        # reconhecem só pelo host, sem request, então vêm primeiro e nunca
+        # roubam a detecção de outro domínio.
+        TapasAdapter(),
+        WebtoonsAdapter(),
+        MantaAdapter(),
+        TappytoonAdapter(),
+        LuacomicAdapter(),
+        AnubisAdapter(),
         # Magustoon vem antes do CmsGenerico de propósito: os dois reconhecem o
         # domínio pela API compartilhada (api/posts), mas só o MagustoonAdapter
         # lê o frontend Astro. Sem essa ordem, o CmsGenerico venceria a detecção

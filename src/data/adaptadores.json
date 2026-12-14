@@ -1,5 +1,65 @@
 [
   {
+    "id": "tapas",
+    "nome": "Tapas (public episodes JSON)",
+    "reconhecimento": "Host tapas.io or m.tapas.io",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "webtoons",
+    "nome": "WEBTOON (server-rendered episode list)",
+    "reconhecimento": "Host webtoons.com or m.webtoons.com",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "manta",
+    "nome": "Manta (__NEXT_DATA__ episodes)",
+    "reconhecimento": "Host manta.net",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "tappytoon",
+    "nome": "Tappytoon (__NEXT_DATA__ chapters)",
+    "reconhecimento": "Host tappytoon.com",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
+    "id": "luacomic",
+    "nome": "Lua Comic (HeanCMS data in Next.js)",
+    "reconhecimento": "Host luacomic.org",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": true,
+    "busca": true
+  },
+  {
+    "id": "anubis",
+    "nome": "Anubis Scans (own theme, locked chapters)",
+    "reconhecimento": "Host anubisscans.com",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": false,
+    "catalogo": false,
+    "busca": false
+  },
+  {
     "id": "magustoon",
     "nome": "Magus Toon (Astro, /series/<slug>/chapter-<N>)",
     "reconhecimento": "Host magustoon, or /_vcomics/ Astro bundle in the HTML",

@@ -33,6 +33,12 @@ export interface Obra {
   fim_de_temporada: boolean;
   ultimo_capitulo_lancado: number | null;
   ultimo_capitulo_via_scraper: boolean;
+  /**
+   * Maior capítulo que dá pra ler de graça entre as fontes aprovadas (sites com
+   * capítulo pago: anubis, tapas, manta, tappytoon, luacomic). Migration 0033.
+   * Opcional: obras gravadas antes da migration não têm o campo até o pull.
+   */
+  ultimo_capitulo_livre?: number | null;
   score: number | null;
   generos: string[] | null;
   tags: string[] | null;
@@ -77,6 +83,8 @@ export interface Fonte {
   site: string | null;
   url: string;
   ultimo_capitulo_detectado: number | null;
+  /** Último capítulo livre visto pelo scraper (igual ao detectado quando não há paywall). Migration 0033. */
+  ultimo_capitulo_livre_detectado?: number | null;
   atualizado_por_scraper: boolean;
   confiavel: boolean;
   status_aprovacao: StatusAprovacao;

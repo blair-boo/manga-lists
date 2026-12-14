@@ -3,6 +3,7 @@ import { newId } from '../lib/id';
 import { deriveSite } from '../lib/site';
 import { escolherDuplicata, type ObraDuplicada } from '../lib/duplicatas';
 import { sincronizarCatalogoDeObra } from '../lib/listas';
+import { ultimoLivreDaObra } from '../lib/obra';
 import {
   CAMPOS_ESPELHADOS,
   CAMPOS_SO_PREENCHE_VAZIO,
@@ -237,6 +238,12 @@ export async function updateFonte(id: string, changes: Partial<NovaFonte>): Prom
   if ('ultimo_capitulo_detectado' in changes && !('atualizado_por_scraper' in changes)) {
     merged.atualizado_por_scraper = false;
   }
+  // Número digitado à mão invalida o último livre que o scraper tinha visto
+  // (era de outro número); sem ele, o livre da fonte passa a ser o próprio
+  // detectado (ver ultimoLivreDaFonte em lib/obra.ts).
+  if ('ultimo_capitulo_detectado' in changes && !('ultimo_capitulo_livre_detectado' in changes)) {
+    merged.ultimo_capitulo_livre_detectado = null;
+  }
 
   await db.fontes.update(id, { ...merged, atualizado_em: new Date().toISOString() });
   const full = await db.fontes.get(id);
@@ -292,15 +299,21 @@ async function recalcUltimoCapituloLancado(obraId: string): Promise<void> {
   const maior = aprovadas.length > 0 ? Math.max(...aprovadas.map((f) => f.ultimo_capitulo_detectado as number)) : null;
   const viaScraper =
     maior !== null && aprovadas.some((f) => f.ultimo_capitulo_detectado === maior && f.atualizado_por_scraper);
+  const livre = ultimoLivreDaObra(aprovadas);
 
   // Normaliza com ?? antes de comparar: registros locais antigos podem ter o
   // campo undefined, e undefined === null falharia gerando gravação redundante.
-  if ((obra.ultimo_capitulo_lancado ?? null) === maior && (obra.ultimo_capitulo_via_scraper ?? false) === viaScraper)
+  if (
+    (obra.ultimo_capitulo_lancado ?? null) === maior &&
+    (obra.ultimo_capitulo_via_scraper ?? false) === viaScraper &&
+    (obra.ultimo_capitulo_livre ?? null) === livre
+  )
     return;
 
   await updateObra(obraId, {
     ultimo_capitulo_lancado: maior,
     ultimo_capitulo_via_scraper: viaScraper,
+    ultimo_capitulo_livre: livre,
   } as Partial<NovaObra>);
 }
 

@@ -17,6 +17,7 @@ create table obras (
     fim_de_temporada boolean not null default false, -- só relevante quando status_publicacao = 'Hiatus'
     ultimo_capitulo_lancado numeric,
     ultimo_capitulo_via_scraper boolean not null default false,
+    ultimo_capitulo_livre numeric, -- maior capítulo livre entre as fontes (sites com capítulo pago; migration 0033)
     score int check (score between 1 and 5),
     generos text[],
     tags text[],
@@ -71,6 +72,7 @@ create table fontes (
     site text,
     url text not null,
     ultimo_capitulo_detectado numeric,
+    ultimo_capitulo_livre_detectado numeric, -- último livre visto pelo scraper (= detectado sem paywall; migration 0033)
     atualizado_por_scraper boolean not null default false,
     confiavel boolean not null default true,
     status_aprovacao text not null default 'aprovado', -- 'aprovado' | 'pendente' | 'rejeitado'

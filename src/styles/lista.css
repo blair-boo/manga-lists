@@ -715,3 +715,9 @@ button.obra-card-nu-botao {
     gap: 12px;
   }
 }
+
+/* Último capítulo livre ao lado do lançado (sites com capítulo pago) */
+.capitulo-livre {
+  opacity: 0.7;
+  white-space: nowrap;
+}

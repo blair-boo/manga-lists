@@ -32,7 +32,9 @@ from common import (
 from tipo_titulo import detectar_tipo
 
 
-def obter_capitulo(url: str, designacoes: dict) -> tuple[float | None, str | None, str | None, str | None]:
+def obter_capitulo(
+    url: str, designacoes: dict
+) -> tuple[float | None, str | None, str | None, str | None, float | None]:
     """
     (último capítulo, tipo detectado 'manga'/'novel'/None, status de
     publicação já traduzido pro enum do app ou None, diagnóstico quando não
@@ -50,6 +52,9 @@ def obter_capitulo(url: str, designacoes: dict) -> tuple[float | None, str | Non
     indistinguível de "site bloqueou o acesso" (ex.: challenge do Cloudflare).
     Note que status_publicacao pode vir preenchido mesmo quando o capítulo é
     None (ex.: obra reconhecida mas ainda sem capítulos publicados).
+
+    O 5º valor é o último capítulo livre, só dos adaptadores que veem
+    paywall (adapters_oficiais.py); None = todo capítulo lançado é livre.
     """
     desig = designacoes.get(host_de_url(url)) or {}
     adaptador_id = desig.get("adaptador")
@@ -60,12 +65,13 @@ def obter_capitulo(url: str, designacoes: dict) -> tuple[float | None, str | Non
             resultado = adapter.parse(adapter.fetch(url, estrategia))
             capitulo = resultado.ultimo_capitulo if resultado.status == STATUS_OK else None
             diagnostico = None if resultado.status == STATUS_OK else f"{resultado.status}: {resultado.diagnostico}"
-            return capitulo, resultado.tipo_detectado, resultado.status_publicacao_detectado, diagnostico
+            livre = resultado.ultimo_capitulo_livre if capitulo is not None else None
+            return capitulo, resultado.tipo_detectado, resultado.status_publicacao_detectado, diagnostico, livre
 
     raw = fetch_http(url)
     if raw.status != "ok" or not raw.text:
-        return None, None, None, f"{raw.status}: {raw.diagnostico}"
-    return extrair_maior_capitulo(raw.text), detectar_tipo(url, raw.text), None, None
+        return None, None, None, f"{raw.status}: {raw.diagnostico}", None
+    return extrair_maior_capitulo(raw.text), detectar_tipo(url, raw.text), None, None, None
 
 
 def _payload_tipo(fonte: dict, tipo_detectado: str | None) -> dict:
@@ -79,12 +85,31 @@ def _payload_tipo(fonte: dict, tipo_detectado: str | None) -> dict:
     return {"tipo_detectado": tipo_detectado}
 
 
+def _capitulo_guardado(fonte: dict) -> tuple[float, bool, float]:
+    """(lançado, veio do scraper, livre) do que a fonte já tinha, pra quando a run não achou capítulo."""
+    livre = fonte.get("ultimo_capitulo_livre_detectado")
+    lancado = fonte["ultimo_capitulo_detectado"]
+    return lancado, fonte["atualizado_por_scraper"], livre if livre is not None else lancado
+
+
+def calcular_obra(capitulos: list[tuple[float, bool, float]]) -> dict:
+    """
+    Campos de `obras` a partir das fontes: o maior lançado, se ele veio do
+    scraper, e o maior livre (de qualquer fonte: se outra fonte tem o
+    capítulo de graça, ele é livre pra usuária). O livre nunca passa do lançado.
+    """
+    maior = max(c for c, _, _ in capitulos)
+    via_scraper = any(c == maior and origem for c, origem, _ in capitulos)
+    livre = min(max(lv for _, _, lv in capitulos), maior)
+    return {"ultimo_capitulo_lancado": maior, "ultimo_capitulo_via_scraper": via_scraper, "ultimo_capitulo_livre": livre}
+
+
 def processar_grupo(
     supabase,
     fontes: list[dict],
     designacoes: dict,
     base_por_site: dict,
-    capitulos_por_obra: dict[str, list[tuple[float, bool]]],
+    capitulos_por_obra: dict[str, list[tuple[float, bool, float]]],
     status_por_obra: dict[str, str],
 ) -> tuple[int, int, int]:
     """
@@ -108,7 +133,7 @@ def processar_grupo(
     for fonte in fontes:
         try:
             url = resolver_url(fonte["url"], base_por_site.get(fonte.get("site")))
-            capitulo, tipo_detectado, status_publicacao, diagnostico = obter_capitulo(url, designacoes)
+            capitulo, tipo_detectado, status_publicacao, diagnostico, livre = obter_capitulo(url, designacoes)
             if status_publicacao:
                 status_por_obra[fonte["obra_id"]] = status_publicacao
             agora = datetime.now(timezone.utc).isoformat()
@@ -117,14 +142,20 @@ def processar_grupo(
                 supabase.table("fontes").update(
                     {
                         "ultimo_capitulo_detectado": capitulo,
+                        # Sempre gravado (igual ao lançado quando não há
+                        # paywall), pra um paywall que caiu não deixar valor velho.
+                        "ultimo_capitulo_livre_detectado": livre if livre is not None else capitulo,
                         "atualizado_por_scraper": True,
                         "ultima_verificacao": agora,
                         **_payload_tipo(fonte, tipo_detectado),
                     }
                 ).eq("id", fonte["id"]).execute()
-                capitulos_por_obra.setdefault(fonte["obra_id"], []).append((capitulo, True))
+                capitulos_por_obra.setdefault(fonte["obra_id"], []).append(
+                    (capitulo, True, livre if livre is not None else capitulo)
+                )
                 atualizadas += 1
-                print(f"  ok: {url} -> cap. {capitulo}")
+                extra = f" (livre até {livre})" if livre is not None else ""
+                print(f"  ok: {url} -> cap. {capitulo}{extra}")
             else:
                 supabase.table("fontes").update(
                     {"ultima_verificacao": agora, **_payload_tipo(fonte, tipo_detectado)}
@@ -132,9 +163,7 @@ def processar_grupo(
                 sem_capitulo += 1
                 print(f"  aviso: não achei número de capítulo em {url} ({diagnostico})")
                 if fonte["ultimo_capitulo_detectado"] is not None:
-                    capitulos_por_obra.setdefault(fonte["obra_id"], []).append(
-                        (fonte["ultimo_capitulo_detectado"], fonte["atualizado_por_scraper"])
-                    )
+                    capitulos_por_obra.setdefault(fonte["obra_id"], []).append(_capitulo_guardado(fonte))
 
         except Exception as exc:  # noqa: BLE001 - uma fonte com erro não deve derrubar o resto do batch
             falhas += 1
@@ -145,9 +174,7 @@ def processar_grupo(
                 {"ultima_verificacao": datetime.now(timezone.utc).isoformat()}
             ).eq("id", fonte["id"]).execute()
             if fonte["ultimo_capitulo_detectado"] is not None:
-                capitulos_por_obra.setdefault(fonte["obra_id"], []).append(
-                    (fonte["ultimo_capitulo_detectado"], fonte["atualizado_por_scraper"])
-                )
+                capitulos_por_obra.setdefault(fonte["obra_id"], []).append(_capitulo_guardado(fonte))
 
     return atualizadas, falhas, sem_capitulo
 
@@ -198,7 +225,7 @@ def executar(supabase) -> None:
     if fora_do_ar:
         print(f"Pulando {len(fora_do_ar)} domínio(s) fora do ar: {', '.join(sorted(fora_do_ar))}")
 
-    # lista de (capitulo, veio_do_scraper) por obra, pra saber depois se o maior
+    # lista de (capitulo, veio_do_scraper, livre) por obra, pra saber depois se o maior
     # valor de cada obra foi atualizado pelo scraper ou é um valor manual antigo.
     # Acumula de TODOS os grupos; o recálculo roda uma vez só, no final.
     capitulos_por_obra: dict[str, list[tuple[float, bool]]] = {}
@@ -245,11 +272,7 @@ def executar(supabase) -> None:
 
     print(f"\nRecalculando ultimo_capitulo_lancado de {len(capitulos_por_obra)} obras…")
     for obra_id, capitulos in capitulos_por_obra.items():
-        maior = max(c for c, _ in capitulos)
-        via_scraper = any(c == maior and origem for c, origem in capitulos)
-        supabase.table("obras").update(
-            {"ultimo_capitulo_lancado": maior, "ultimo_capitulo_via_scraper": via_scraper}
-        ).eq("id", obra_id).execute()
+        supabase.table("obras").update(calcular_obra(capitulos)).eq("id", obra_id).execute()
 
     if status_por_obra:
         print(f"Atualizando status_publicacao de {len(status_por_obra)} obra(s)…")

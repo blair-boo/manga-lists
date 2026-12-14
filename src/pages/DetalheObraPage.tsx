@@ -38,6 +38,7 @@ import { useLongPress } from '../hooks/useLongPress';
 import { TagPicker } from '../components/TagPicker';
 import { CapaUploader } from '../components/CapaUploader';
 import { StatusScraper } from '../components/StatusScraper';
+import { LivreDaFonte } from '../components/CapituloLivre';
 import { VinculoObraSelect } from '../components/VinculoObraSelect';
 import { BuscaObras } from '../components/BuscaObras';
 import { LinkExterno } from '../components/LinkExterno';
@@ -184,6 +185,7 @@ function FonteItem({
           }}
         />
       </label>
+      <LivreDaFonte fonte={fonte} />
       <StatusScraper fonte={fonte} />
       <div className="fonte-acoes">
         {fonte.status_aprovacao !== 'aprovado' && (

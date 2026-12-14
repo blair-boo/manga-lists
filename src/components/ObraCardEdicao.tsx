@@ -13,6 +13,7 @@ import { mensagemDeErro } from '../lib/erros';
 import { salvarCamposObra } from '../lib/salvarObra';
 import { dominioDeUrl, urlNormalizada } from '../lib/site';
 import { ModalBase } from './ModalBase';
+import { LivreDaFonte } from './CapituloLivre';
 import { TagPicker } from './TagPicker';
 import { useToast } from './Toast';
 import { useDialogos } from './Dialogo';
@@ -695,6 +696,7 @@ function ModalSources({ obra, onFechar }: { obra: Obra; onFechar: () => void }) 
                   </span>
                 )}
                 {f.ultimo_capitulo_detectado != null && <span> · ch. {f.ultimo_capitulo_detectado}</span>}
+                <LivreDaFonte fonte={f} />
               </span>
               <button
                 type="button"

@@ -1,4 +1,4 @@
-import type { FamiliaTipo, Obra, Tipo } from '../types';
+import type { FamiliaTipo, Fonte, Obra, Tipo } from '../types';
 
 /**
  * Mapeia `obra.tipo` (Manga/Manhwa/Manhua/Novel) pra família 'manga'/'novel',
@@ -45,4 +45,32 @@ export function percentualLido(obra: Obra): number | null {
   if (obra.ultimo_capitulo_lancado == null || obra.ultimo_capitulo_lancado <= 0) return null;
   const atual = obra.status_leitura === 'Finished' ? obra.ultimo_capitulo_lancado : (obra.capitulo_atual ?? 0);
   return Math.min(100, Math.max(0, (atual / obra.ultimo_capitulo_lancado) * 100));
+}
+
+/**
+ * Último capítulo livre de uma fonte: o que o scraper viu nos sites com
+ * capítulo pago, ou o próprio detectado (sem paywall, ou número manual).
+ */
+export function ultimoLivreDaFonte(fonte: Pick<Fonte, 'ultimo_capitulo_detectado' | 'ultimo_capitulo_livre_detectado'>): number | null {
+  return fonte.ultimo_capitulo_livre_detectado ?? fonte.ultimo_capitulo_detectado;
+}
+
+/**
+ * Último capítulo livre da obra: o maior livre entre as fontes (se outra fonte
+ * tem o capítulo de graça, ele é livre), nunca acima do maior lançado.
+ * ESPELHO de `calcular_obra` em scraper/update_fontes.py.
+ */
+export function ultimoLivreDaObra(
+  fontes: Pick<Fonte, 'ultimo_capitulo_detectado' | 'ultimo_capitulo_livre_detectado'>[],
+): number | null {
+  const lancados = fontes.map((f) => f.ultimo_capitulo_detectado).filter((n): n is number => n != null);
+  const livres = fontes.map(ultimoLivreDaFonte).filter((n): n is number => n != null);
+  if (lancados.length === 0 || livres.length === 0) return null;
+  return Math.min(Math.max(...livres), Math.max(...lancados));
+}
+
+/** Último livre pra mostrar ao lado do lançado: só quando é menor que ele (há capítulo pago). */
+export function livreSeDiferente(lancado: number | null | undefined, livre: number | null | undefined): number | null {
+  if (lancado == null || livre == null || livre >= lancado) return null;
+  return livre;
 }

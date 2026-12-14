@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { StatusScraper } from './StatusScraper';
+import { LivreDaFonte, LivreDaObra } from './CapituloLivre';
 import { IconeLivro, IconeNovoCapitulo } from './Icones';
 import { FavoritoBotao } from './FavoritoBotao';
 import { NostalgicBotao } from './NostalgicBotao';
@@ -108,6 +109,7 @@ function ConteudoFonte({ fonte, sitesAtivos }: { fonte: Fonte; sitesAtivos?: Set
         </span>
       )}
       {fonte.ultimo_capitulo_detectado != null && <span> · ch. {fonte.ultimo_capitulo_detectado}</span>}
+      <LivreDaFonte fonte={fonte} />
       <StatusScraper fonte={fonte} compact />
     </>
   );
@@ -222,6 +224,7 @@ export function ObraCard({ obra, fontes, sitesAtivos, modoEdicao }: Props) {
         <div className="obra-card-progresso">
           <CapituloAtualEditavel obra={obra} />
           {obra.ultimo_capitulo_lancado != null && ` / ${obra.ultimo_capitulo_lancado} available`}
+          <LivreDaObra obra={obra} />
         </div>
         <ProgressoBarra obra={obra} />
         {modoEdicao ? <EstrelasEditaveis obra={obra} /> : <Estrelas score={obra.score} />}
