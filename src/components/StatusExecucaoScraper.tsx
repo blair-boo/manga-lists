@@ -9,6 +9,7 @@ const LABEL: Record<ScraperRun['status'], string> = {
   rodando: 'Running…',
   concluido: 'Done',
   erro: 'Error',
+  alerta: 'Warning',
   nao_suportado: 'Not supported',
   sem_adaptador: 'No adapter',
 };
@@ -17,6 +18,7 @@ const CLASSE: Record<ScraperRun['status'], string> = {
   rodando: 'execucao-rodando',
   concluido: 'execucao-ok',
   erro: 'execucao-erro',
+  alerta: 'execucao-erro',
   nao_suportado: '',
   sem_adaptador: '',
 };

@@ -61,6 +61,8 @@ class NovelsHubAdapter(SourceAdapter):
     id = "novelshub"
     display_name = "NovelsHub (Next.js multi-tenant, via RSS feed.xml)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "novelshub-site-theme marker in the HTML"
+    dependencias_externas = ()
 
     _CHAPTER_NUM_RE = re.compile(r"(\d+(?:\.\d+)?)")
 
@@ -127,6 +129,8 @@ class ReadhiveAdapter(SourceAdapter):
     id = "readhive"
     display_name = "Readhive (Laravel/Unpoly, single-site)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "Unpoly up-follow links plus /series/<id> links"
+    dependencias_externas = ()
 
     _SERIES_ID_RE = re.compile(r"/series/(\d+)")
 
@@ -138,8 +142,16 @@ class ReadhiveAdapter(SourceAdapter):
         return f"{p.scheme}://{p.netloc}/series/{m.group(1)}"
 
     def matches(self, url: str) -> bool:
+        # `up-follow` sozinho é só a biblioteca Unpoly, que outros sites usam;
+        # exige também os links /series/<id> numéricos do motor do readhive,
+        # pra não "roubar" a detecção de um domínio que não é dele.
         raw = fetch_http(url)
-        return raw.status == "ok" and bool(raw.text) and "up-follow" in raw.text
+        return (
+            raw.status == "ok"
+            and bool(raw.text)
+            and "up-follow" in raw.text
+            and self._SERIES_ID_RE.search(raw.text) is not None
+        )
 
     def fetch(self, url: str, access_strategy: str) -> RawContent:
         return FETCHERS.get(access_strategy, fetch_http)(self._url_overview(url))
@@ -227,6 +239,8 @@ class TsThemeAdapter(SourceAdapter):
     id = "ts_theme"
     display_name = "Themesia / ts_reader (kingofshojo, arenascan)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "eplister and chapterlist classes on the work page"
+    dependencias_externas = ()
 
     def matches(self, url: str) -> bool:
         raw = fetch_http(url)
@@ -275,6 +289,8 @@ class MgreadAdapter(SourceAdapter):
     id = "mgread"
     display_name = "Mgread.io (tema init-manga, single-site)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "init-manga WordPress theme"
+    dependencias_externas = ()
 
     _TITLE_CH_RE = re.compile(r"\[Ch\.\s*([0-9.]+)\]", re.IGNORECASE)
 
@@ -355,6 +371,8 @@ class MadaraAdapter(SourceAdapter):
     id = "madara"
     display_name = "Madara (WordPress, via ajax/chapters/)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "Madara theme classes (listing-chapters_wrap, wp-manga)"
+    dependencias_externas = ()
 
     def matches(self, url: str) -> bool:
         raw = fetch_http(url)
@@ -517,6 +535,8 @@ class VymangaAdapter(SourceAdapter):
     id = "vymanga"
     display_name = "VyManga (Laravel, single-site)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "Host vymanga.com/.net or og:site_name VyManga"
+    dependencias_externas = ()
 
     def matches(self, url: str) -> bool:
         host = (urlparse(url).hostname or "").lower()
@@ -582,6 +602,8 @@ class MangaFoxAdapter(SourceAdapter):
     id = "mangafox"
     display_name = "MangaFox / FanFox (single-site)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "Host fanfox.net/mangafox.me, or FanFox page with /manga/<slug>/c<N>/ links"
+    dependencias_externas = ()
 
     # Ex.: href="/manga/{slug}/c001/1.html" — número vem logo após "/c", pode
     # ter mais segmentos de página depois (não fecha a URL ali).
@@ -591,8 +613,14 @@ class MangaFoxAdapter(SourceAdapter):
         host = (urlparse(url).hostname or "").lower()
         if host in ("fanfox.net", "www.fanfox.net", "mangafox.me", "www.mangafox.me"):
             return True
+        # Fallback por conteúdo (espelho do FanFox): o padrão /manga/<slug>/c<N>/
+        # sozinho é comum demais entre agregadores, então exige também a marca
+        # do site no HTML.
         raw = fetch_http(url)
-        return raw.status == "ok" and bool(raw.text) and self._CHAPTER_RE.search(raw.text) is not None
+        if raw.status != "ok" or not raw.text:
+            return False
+        marca = "fanfox" in raw.text.lower() or "mangafox" in raw.text.lower()
+        return marca and self._CHAPTER_RE.search(raw.text) is not None
 
     def parse(self, raw: RawContent) -> ParseResult:
         if raw.status == "acesso_bloqueado":
@@ -635,6 +663,8 @@ class SakurazeAdapter(SourceAdapter):
     id = "sakuraze"
     display_name = "Sakuraze (SPA React + API Supabase pública)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "Host sakuraze.vercel.app"
+    dependencias_externas = ("Sakuraze's own Supabase database (public key from the site)",)
 
     _SUPABASE_URL = "https://hlzjslwrhabsxdskinwd.supabase.co"
     _ANON_KEY = (
@@ -807,6 +837,8 @@ class MagustoonAdapter(SourceAdapter):
     id = "magustoon"
     display_name = "Magus Toon (Astro, /series/<slug>/chapter-<N>)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "Host magustoon, or /_vcomics/ Astro bundle in the HTML"
+    dependencias_externas = ()
 
     def _slug_da_url(self, url: str) -> str | None:
         partes = [p for p in urlparse(url).path.split("/") if p]
@@ -1156,6 +1188,8 @@ class ComixAdapter(SourceAdapter):
     id = "comix"
     display_name = "Comix (initial-data / React Query)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "manga/detail data in the page's initial-data"
+    dependencias_externas = ('Paid scraping APIs (ScraperAPI, ScrapingBee, scrape.do), optional and on stand-by',)
 
     # --- leitura do blob ---------------------------------------------------
 
@@ -1218,6 +1252,9 @@ class ComixAdapter(SourceAdapter):
         return _COMIX_STATUS_MAP.get(status)
 
     # --- interface do adaptador -------------------------------------------
+
+    def catalogo_ativo(self) -> bool:
+        return _catalogo_ativo()
 
     def matches(self, url: str) -> bool:
         # Reconhecimento pelo conteúdo, não pelo hostname: cobre comix.to,
@@ -1455,6 +1492,8 @@ class TempletoonsAdapter(SourceAdapter):
     id = "templetoons"
     display_name = "Temple Scan (templetoons.com, Next.js)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "Host templetoons.com"
+    dependencias_externas = ('curl_cffi library (imitates Chrome to pass Turnstile)',)
 
     def matches(self, url: str) -> bool:
         return host_de_url(url) == _TEMPLE_HOST

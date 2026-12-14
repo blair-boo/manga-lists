@@ -117,6 +117,42 @@ export interface SiteSuportado {
   adaptador: string | null;
   access_strategy: string | null;
   diagnostico: DiagnosticoAdaptador | null;
+  /** Domínio principal do grupo de espelhos (ex.: 'comix.to' pra comix.ws/li/st). Migration 0029. */
+  grupo?: string | null;
+  /** Plataforma oficial sem scraper por decisão: não conta como falha. */
+  sem_scraper?: boolean;
+  /** Resultado da última run de capítulos (scraper/saude.py). */
+  saude?: SaudeDominio | null;
+  saude_detalhe?: string | null;
+  saude_em?: string | null;
+  /** Última run de capítulos em que alguma fonte trouxe capítulo. */
+  ultimo_sucesso_em?: string | null;
+  /** Último reteste semanal do adaptador (scraper/retestar_adaptadores.py). */
+  reteste?: ResultadoReteste | null;
+}
+
+export type SaudeDominio = 'ok' | 'degradado' | 'parado' | 'sem_adaptador' | 'sem_scraper';
+
+export interface ResultadoReteste {
+  em: string;
+  adaptador: string;
+  ok: boolean;
+  status: string;
+  url?: string;
+  capitulo?: number | null;
+  diagnostico?: string | null;
+}
+
+/** Ficha de um adaptador, de src/data/adaptadores.json (scraper/exportar_adaptadores.py). */
+export interface FichaAdaptador {
+  id: string;
+  nome: string;
+  reconhecimento: string;
+  dependencias_externas: string[];
+  ultimo_capitulo: boolean;
+  lista_reader: boolean;
+  catalogo: boolean;
+  busca: boolean;
 }
 
 export interface ListaItem {
@@ -125,8 +161,8 @@ export interface ListaItem {
   valor: string;
 }
 
-export type ScraperTipo = 'capitulos' | 'obras' | 'fontes' | 'designar' | 'novelupdates';
-export type ScraperStatus = 'rodando' | 'concluido' | 'erro' | 'nao_suportado' | 'sem_adaptador';
+export type ScraperTipo = 'capitulos' | 'obras' | 'fontes' | 'designar' | 'novelupdates' | 'reteste';
+export type ScraperStatus = 'rodando' | 'concluido' | 'erro' | 'alerta' | 'nao_suportado' | 'sem_adaptador';
 
 export interface ScraperRun {
   id: string;
@@ -136,7 +172,7 @@ export interface ScraperRun {
   iniciado_em: string;
   finalizado_em: string | null;
   mensagem: string | null;
-  resumo: Record<string, number> | null;
+  resumo: Record<string, number | string> | null;
 }
 
 /** Um backup que existe hoje no R2 (db/weekly/<nome> ou db/monthly/<nome>). */

@@ -66,8 +66,10 @@ class CmsGenericoAdapter(SourceAdapter):
     """
 
     id = "cms-generico"
-    display_name = "CMS Genérico (/series/ + api/posts)"
+    display_name = "Generic CMS (/series/ + api/posts)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "The api.<domain>/api/posts endpoint answers in the expected format"
+    dependencias_externas = ('Site API on the api.<domain> subdomain',)
 
     def cfg(self, url: str) -> dict:
         host = host_de_url(url)
@@ -237,6 +239,8 @@ class EzmangaAdapter(SourceAdapter):
     id = "ezmanga"
     display_name = "EzManga (Angular ng-state)"
     access_strategy_padrao = ACCESS_HTTP
+    reconhecimento = "ng-state block (Angular) in the HTML"
+    dependencias_externas = ()
 
     def matches(self, url: str) -> bool:
         # Reconhecimento pelo próprio conteúdo (não pelo hostname), pra cobrir

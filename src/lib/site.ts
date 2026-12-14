@@ -114,3 +114,30 @@ export function deriveSite(url: string): string | null {
     return null;
   }
 }
+
+/**
+ * Host sem o prefixo de versão mobile ('m.', 'mobile.'), pra reconhecer
+ * espelhos do mesmo site: m.webtoons.com e webtoons.com dão 'webtoons.com'.
+ * `www.` já sai em `dominioDeUrl`.
+ */
+export function hostCanonico(dominio: string): string {
+  return dominio.toLowerCase().replace(/^www\./, '').replace(/^(m|mobile)\./, '');
+}
+
+/**
+ * Grupo de espelhos de um domínio que está entrando em `sites_suportados`:
+ * se já existe um domínio com o mesmo host canônico, o novo entra no grupo
+ * dele (ou cria o grupo com o nome do existente). Assim o estágio designar
+ * copia o adaptador entre eles sem testar de novo. Null = sem espelho conhecido.
+ */
+export function grupoParaNovoDominio(
+  dominio: string,
+  existentes: { nome: string; url_base: string | null; grupo?: string | null }[]
+): string | null {
+  const alvo = hostCanonico(dominio);
+  for (const s of existentes) {
+    const host = dominioDeUrl(s.url_base ?? '') || s.nome.toLowerCase();
+    if (host !== dominio && hostCanonico(host) === alvo) return s.grupo ?? host;
+  }
+  return null;
+}

@@ -10,7 +10,7 @@ export interface SiteComRun {
 }
 
 /** Status geral de um lote de runs por domínio (o "Latest run" acima da tabela). */
-export type StatusAgregadoRun = 'sem_runs' | 'rodando' | 'erro' | 'concluido';
+export type StatusAgregadoRun = 'sem_runs' | 'rodando' | 'erro' | 'alerta' | 'concluido';
 
 /**
  * Resume as últimas runs por domínio num status só: rodando se algum domínio
@@ -23,6 +23,9 @@ function agregarStatus(runs: (ScraperRun | null)[]): StatusAgregadoRun {
   if (existentes.length === 0) return 'sem_runs';
   if (existentes.some((r) => r.status === 'rodando')) return 'rodando';
   if (existentes.some((r) => r.status === 'erro')) return 'erro';
+  // 'alerta' = a run terminou, mas o adaptador de algum domínio parou de
+  // trazer capítulo (scraper/saude.py).
+  if (existentes.some((r) => r.status === 'alerta')) return 'alerta';
   return 'concluido';
 }
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fixture SINTÉTICO mínimo do {serie}/feed.xml da plataforma NovelsHub
+     (NovelsHubAdapter): itens em ordem decrescente, número no <title>.
+     Trocar por um dump real (valirscans/divascans) quando houver. -->
+<rss version="2.0">
+  <channel>
+    <title>Obra de teste</title>
+    <item><title>Chapter 120.5</title><link>https://valirscans.org/series/obra-de-teste/chapter-120-5</link></item>
+    <item><title>Chapter 120</title><link>https://valirscans.org/series/obra-de-teste/chapter-120</link></item>
+    <item><title>Chapter 9</title><link>https://valirscans.org/series/obra-de-teste/chapter-9</link></item>
+  </channel>
+</rss>
