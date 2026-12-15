@@ -174,73 +174,80 @@ def executar_via_comix(supabase, tipos: set[str] | None = None) -> dict:
             print(f"  scan nova: {nome} -> {dominio or '(sem domínio)'}")
         return grupo
 
-    for obra in obras:
-        fontes_obra = fontes_por_obra.get(obra["id"], [])
-        fonte_comix = next(
-            (f for f in fontes_obra if f.get("site") in sites_comix and f.get("status_aprovacao") != "rejeitado"),
-            None,
-        )
-        if fonte_comix is None:
-            continue
-
-        site_comix = sites_comix[fonte_comix["site"]]
-        url_comix = fonte_comix["url"]
-        if url_comix.startswith("/"):
-            url_comix = (site_comix.get("url_base") or "").rstrip("/") + url_comix
-        time.sleep(DELAY_ENTRE_REQUESTS)
-        estrategia = resolver_access_strategy(site_comix.get("access_strategy"), adapter)
-        nomes = adapter.grupos_scan(adapter.fetch(url_comix, estrategia))
-        if nomes is None:
-            total["falhas_comix"] += 1
-            print(f"  {obra['titulo']}: não consegui ler a página do comix ({url_comix})", file=sys.stderr)
-            continue
-        total["obras_lidas"] += 1
-        print(f"{obra['titulo']}: {', '.join(nomes) if nomes else '(nenhuma scan listada)'}")
-
-        for nome in nomes:
-            contagem[nome] = contagem.get(nome, 0) + 1
-            grupo = grupo_de(nome)
-            dominio = (grupo.get("dominio") or "").strip().lower()
-            if grupo.get("ignorar") or not dominio or dominio_em(dominio, bloqueados):
-                continue
-            site = sites_ativos_por_dominio.get(dominio)
-            nome_site = site["nome"] if site else dominio
-            if ja_tem_fonte_no_dominio(fontes_obra, dominio, nome_site):
+    # try/finally: o timeout ou o Stop do GitHub Actions viram SystemExit (ver
+    # discover_fontes._ao_receber_sigterm); sem isto, as fontes do último lote
+    # (até 24) e as contagens de obras por scan se perderiam.
+    try:
+        for obra in obras:
+            fontes_obra = fontes_por_obra.get(obra["id"], [])
+            fonte_comix = next(
+                (f for f in fontes_obra if f.get("site") in sites_comix and f.get("status_aprovacao") != "rejeitado"),
+                None,
+            )
+            if fonte_comix is None:
                 continue
 
+            site_comix = sites_comix[fonte_comix["site"]]
+            url_comix = fonte_comix["url"]
+            if url_comix.startswith("/"):
+                url_comix = (site_comix.get("url_base") or "").rstrip("/") + url_comix
             time.sleep(DELAY_ENTRE_REQUESTS)
-            resultado = buscar_no_site(site or {"url_base": f"https://{dominio}"}, obra)
-            status = decidir_status(resultado[1], limiares) if resultado else None
-            if status is None:
-                # Busca do site não achou (ou o site não tem `?s=`): tenta a busca web só nesse domínio.
-                time.sleep(DELAY_ENTRE_REQUESTS)
-                resultado = buscar_fallback_web(obra, bloqueados, MODO_WEB_SOMENTE, {dominio})
-                status = decidir_status(resultado[1], limiares) if resultado else None
-            if status is None:
-                print(f"  {nome} ({dominio}): não achei a obra")
+            estrategia = resolver_access_strategy(site_comix.get("access_strategy"), adapter)
+            nomes = adapter.grupos_scan(adapter.fetch(url_comix, estrategia))
+            if nomes is None:
+                total["falhas_comix"] += 1
+                print(f"  {obra['titulo']}: não consegui ler a página do comix ({url_comix})", file=sys.stderr)
                 continue
+            total["obras_lidas"] += 1
+            print(f"{obra['titulo']}: {', '.join(nomes) if nomes else '(nenhuma scan listada)'}")
 
-            url, score, tipo_detectado = resultado
-            nova = {
-                "obra_id": obra["id"],
-                "site": nome_site,
-                "url": url,
-                "ultimo_capitulo_detectado": None,
-                "confiavel": True,
-                "status_aprovacao": status,
-                "descoberta_automaticamente": True,
-                "ultima_verificacao": None,
-                "tipo_detectado": tipo_detectado,
-            }
-            novas_fontes.append(nova)
-            fontes_obra.append(nova)
-            print(f"  {nome} ({dominio}): {score:.2f} {status} -> {url}")
-        descarregar()
+            for nome in nomes:
+                contagem[nome] = contagem.get(nome, 0) + 1
+                grupo = grupo_de(nome)
+                dominio = (grupo.get("dominio") or "").strip().lower()
+                if grupo.get("ignorar") or not dominio or dominio_em(dominio, bloqueados):
+                    continue
+                site = sites_ativos_por_dominio.get(dominio)
+                nome_site = site["nome"] if site else dominio
+                if ja_tem_fonte_no_dominio(fontes_obra, dominio, nome_site):
+                    continue
 
-    descarregar(forcar=True)
+                time.sleep(DELAY_ENTRE_REQUESTS)
+                resultado = buscar_no_site(site or {"url_base": f"https://{dominio}"}, obra)
+                status = decidir_status(resultado[1], limiares) if resultado else None
+                if status is None and not (site and site.get("adaptador")):
+                    # Site sem adaptador: o `?s=` genérico pode não existir lá, então tenta a
+                    # busca web só nesse domínio. Com adaptador a busca do site é confiável e
+                    # a busca web só gastaria tempo (a run tem teto de 330 min).
+                    time.sleep(DELAY_ENTRE_REQUESTS)
+                    resultado = buscar_fallback_web(obra, bloqueados, MODO_WEB_SOMENTE, {dominio})
+                    status = decidir_status(resultado[1], limiares) if resultado else None
+                if status is None:
+                    print(f"  {nome} ({dominio}): não achei a obra")
+                    continue
 
-    for nome, quantidade in contagem.items():
-        supabase.table("grupos_scan").update({"obras": quantidade, "visto_em": agora}).eq("nome", nome).execute()
+                url, score, tipo_detectado = resultado
+                nova = {
+                    "obra_id": obra["id"],
+                    "site": nome_site,
+                    "url": url,
+                    "ultimo_capitulo_detectado": None,
+                    "confiavel": True,
+                    "status_aprovacao": status,
+                    "descoberta_automaticamente": True,
+                    "ultima_verificacao": None,
+                    "tipo_detectado": tipo_detectado,
+                }
+                novas_fontes.append(nova)
+                fontes_obra.append(nova)
+                print(f"  {nome} ({dominio}): {score:.2f} {status} -> {url}")
+            descarregar()
+
+    finally:
+        descarregar(forcar=True)
+
+        for nome, quantidade in contagem.items():
+            supabase.table("grupos_scan").update({"obras": quantidade, "visto_em": agora}).eq("nome", nome).execute()
 
     total["scans_sem_dominio"] = sum(
         1 for nome in contagem if not grupos[nome].get("dominio") and not grupos[nome].get("ignorar")
