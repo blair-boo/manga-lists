@@ -22,7 +22,7 @@
     "jspdf": "^4.2.1",
     "jszip": "^3.10.1",
     "mammoth": "^1.12.1",
-    "papaparse": "^5.5.4",
+    "papaparse": "^5.7.1",
     "pdfjs-dist": "^6.2.108",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
