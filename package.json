@@ -19,7 +19,7 @@
     "dexie": "^4.4.4",
     "dexie-react-hooks": "^4.4.0",
     "jszip": "^3.10.1",
-    "papaparse": "^5.5.4",
+    "papaparse": "^5.7.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.18.1",
