@@ -36,7 +36,9 @@ h1 { line-height: 1.25; }
 .rosto h1 { font-size: 2em; margin: 0 0 0.6em; }
 .rosto p { text-align: center; }
 .dados h1 { font-size: 1.3em; text-align: center; margin: 1em 0 2.5em; }
-.dados h2 { font-size: 1em; margin: 2em 0 0.5em; }
+.sinopse { font-size: 0.8em; line-height: 1.3; margin-top: 1.2em; }
+.sinopse h2 { font-size: 1.1em; margin: 0 0 0.3em; }
+.sinopse p { margin: 0 0 0.35em; }
 .sumario h1 { font-size: 1.4em; text-align: center; margin: 1em 0; }
 .sumario ol { list-style-type: none; margin: 0; padding: 0; }
 .sumario li { margin: 0 0 0.8em; }
@@ -92,7 +94,7 @@ function paginaDeDados(livro: LivroNovel): string {
   ];
   // Campo sem dado não vira uma linha vazia no livro.
   const linhas = campos.filter(([, valor]) => valor).map(([nome, valor]) => `<p><strong>${nome}:</strong> ${xml(valor!)}</p>`);
-  const sinopse = livro.sinopse ? `\n<h2>Synopsis</h2>\n${paragrafos(livro.sinopse)}` : '';
+  const sinopse = livro.sinopse ? `\n<div class="sinopse">\n<h2>Synopsis</h2>\n${paragrafos(livro.sinopse)}\n</div>` : '';
   return `<h1>${xml(livro.titulo.toUpperCase())}</h1>\n${linhas.join('\n')}${sinopse}`;
 }
 

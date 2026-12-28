@@ -55,6 +55,14 @@ describe('gerarEpub', () => {
     expect(await ler('capitulo-002.xhtml')).toContain('<p>***.</p>\n<p class="separador">');
   });
 
+  it('põe a sinopse inteira na página de dados, em bloco compacto, e nos metadados', async () => {
+    const { ler } = await abrir(LIVRO);
+    expect(await ler('dados.xhtml')).toContain(
+      '<div class="sinopse">\n<h2>Synopsis</h2>\n<p>First.</p>\n<p>Second.</p>\n</div>'
+    );
+    expect(await ler('livro.opf')).toContain('<dc:description>First.\n\nSecond.</dc:description>');
+  });
+
   it('deixa de fora os campos sem dado e a capa ausente', async () => {
     const { ler, zip } = await abrir({ ...LIVRO, capa: null, sinopse: null });
     const dados = await ler('dados.xhtml');
