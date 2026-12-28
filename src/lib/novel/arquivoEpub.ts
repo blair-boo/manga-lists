@@ -1,7 +1,7 @@
 import { SITES_NOVEL } from './lerTxt';
 
-/** Mesmo padrão dos TXTs: Titulo_Da_Obra-Site_EN.epub. */
-export function nomeArquivoEpub(titulo: string, publisher: string | null): string {
+/** Mesmo padrão dos TXTs: Titulo_Da_Obra-Site_EN.epub, com _Vol_2 depois do título quando há volume. */
+export function nomeArquivoEpub(titulo: string, publisher: string | null, volume: number | null = null): string {
   const limpar = (texto: string) =>
     texto
       .normalize('NFKD')
@@ -9,7 +9,8 @@ export function nomeArquivoEpub(titulo: string, publisher: string | null): strin
       .replace(/[^A-Za-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '');
   const site = limpar(publisher ?? '').replace(/_/g, '');
-  return `${limpar(titulo) || 'Novel'}${site ? `-${site}` : ''}_EN.epub`;
+  const vol = volume === null ? '' : `_Vol_${limpar(String(volume))}`;
+  return `${limpar(titulo) || 'Novel'}${vol}${site ? `-${site}` : ''}_EN.epub`;
 }
 
 const CHAVE_PUBLISHERS = 'novel_publishers';

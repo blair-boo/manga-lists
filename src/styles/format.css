@@ -139,3 +139,21 @@
   width: 140px;
   border-radius: 6px;
 }
+
+.format-pronto {
+  border: 1px solid var(--accent-border);
+  border-radius: 6px;
+  padding: 12px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.format-pronto p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.format-pronto .format-downloads {
+  align-items: center;
+}

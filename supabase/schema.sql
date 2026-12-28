@@ -41,7 +41,9 @@ create table obras (
     kindle_site text, -- site de origem do arquivo
     kindle_primeiro_capitulo numeric,
     kindle_ultimo_capitulo numeric,
-    epub_path text, -- caminho no bucket privado reader
+    epub_path text, -- cópia única de antes da lista abaixo
+    epubs jsonb, -- EPUBs guardados no bucket privado reader, um por publisher e volume (migration 0036)
+    serie text, -- série da novel, usada no EPUB (migration 0036)
     criado_em timestamptz not null default now(),
     atualizado_em timestamptz not null default now()
 );
