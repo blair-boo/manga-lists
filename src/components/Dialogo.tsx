@@ -14,6 +14,7 @@ interface ConfirmDialogProps {
   titulo?: string;
   mensagem: string;
   confirmarRotulo?: string;
+  cancelarRotulo?: string;
   /** Quando true, o botão de confirmação usa o estilo de perigo (danger). */
   perigoso?: boolean;
   onConfirmar: () => void;
@@ -35,6 +36,7 @@ export function ConfirmDialog({
   titulo,
   mensagem,
   confirmarRotulo = 'Confirm',
+  cancelarRotulo = 'Cancel',
   perigoso,
   onConfirmar,
   onCancelar,
@@ -48,7 +50,7 @@ export function ConfirmDialog({
           {confirmarRotulo}
         </button>
         <button type="button" onClick={onCancelar}>
-          Cancel
+          {cancelarRotulo}
         </button>
       </div>
     </ModalBase>
@@ -100,6 +102,7 @@ export interface ConfirmarOpts {
   titulo?: string;
   mensagem: string;
   confirmarRotulo?: string;
+  cancelarRotulo?: string;
   perigoso?: boolean;
 }
 

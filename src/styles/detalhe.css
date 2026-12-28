@@ -506,13 +506,21 @@
 /* EPUBs guardados na obra. */
 .secao-epub {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.secao-epub-topo {
+  display: flex;
   align-items: center;
-  gap: 8px 16px;
+  gap: 6px;
+}
+
+.secao-epub-titulo {
+  font-size: 14px;
 }
 
 .secao-epub-epubs {
-  flex-basis: 100%;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -523,21 +531,22 @@
 
 .secao-epub-epubs li {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  font-size: 14px;
+  gap: 12px;
 }
 
-.secao-epub-titulo {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/* O nome do arquivo é o próprio botão de abrir: aparência de link. */
+.secao-epub-arquivo {
+  min-width: 0;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  color: var(--accent);
   font-size: 14px;
+  text-align: left;
 }
 
 .secao-epub-aviso {
-  flex-basis: 100%;
   margin: 0;
   font-size: 13px;
   color: var(--text);

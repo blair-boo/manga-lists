@@ -5,7 +5,7 @@ import { apagarEpubDaObra, descreverEpub, epubDesatualizado, epubsDaObra } from 
 import { familiaDeTipo } from '../lib/obra';
 import type { EpubGuardado, Obra } from '../types';
 import { useDialogos } from './Dialogo';
-import { IconeEpub, IconeLixeira } from './Icones';
+import { IconeLixeira, IconeMais } from './Icones';
 import { useToast } from './Toast';
 
 /** EPUBs guardados na obra, separados da marca "Kindle": gerar, abrir e apagar. */
@@ -38,11 +38,17 @@ export function SecaoEpub({ obra }: { obra: Obra }) {
 
   return (
     <div className="secao-epub">
-      <span className="secao-epub-titulo">
-        <IconeEpub />
-        EPUB
-      </span>
-      <Link to={`/settings/novels?obra=${obra.id}`}>Generate EPUB</Link>
+      <div className="secao-epub-topo">
+        <span className="secao-epub-titulo">EPUBs</span>
+        <Link
+          to={`/settings/novels?obra=${obra.id}`}
+          className="btn-icone"
+          title="Generate EPUB"
+          aria-label="Generate EPUB"
+        >
+          <IconeMais />
+        </Link>
+      </div>
       {epubDesatualizado(obra) && (
         <p className="secao-epub-aviso">New chapters are out: up to {obra.ultimo_capitulo_lancado}.</p>
       )}
@@ -50,9 +56,14 @@ export function SecaoEpub({ obra }: { obra: Obra }) {
         <ul className="secao-epub-epubs" aria-label="Stored EPUBs">
           {epubs.map((epub) => (
             <li key={epub.path}>
-              <span>{descreverEpub(epub)}</span>
-              <button type="button" disabled={ocupado} onClick={() => void abrir.executar(epub)}>
-                Open EPUB
+              <button
+                type="button"
+                className="secao-epub-arquivo"
+                title="Open EPUB"
+                disabled={ocupado}
+                onClick={() => void abrir.executar(epub)}
+              >
+                {descreverEpub(epub)}
               </button>
               <button
                 type="button"
