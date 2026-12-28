@@ -70,9 +70,22 @@ describe('interpretarStatusNu', () => {
 });
 
 describe('separarNomes', () => {
-  it('prefere a escrita latina e mantém a original quando é a única', () => {
-    expect(separarNomes(['Monstera', '몬스테라'])).toEqual({ usados: ['Monstera'], outros: ['몬스테라'] });
-    expect(separarNomes(['이은비'])).toEqual({ usados: ['이은비'], outros: [] });
+  it('junta as duas escritas da mesma pessoa e mantém a original quando é a única', () => {
+    expect(separarNomes(['Monstera', '몬스테라'])).toEqual({ usados: ['Monstera (몬스테라)'], outros: [], sugestao: null });
+    expect(separarNomes(['이은비'])).toEqual({ usados: ['이은비'], outros: [], sugestao: null });
+  });
+
+  it('liga cada pessoa ao seu nome, em qualquer ordem', () => {
+    expect(separarNomes(['솔체', 'Kim Roah', '김로아', 'Solche', 'Plutus']).usados).toEqual(['Kim Roah (김로아)', 'Solche (솔체)', 'Plutus']);
+  });
+
+  it('não junta sem ter certeza, só sugere quando sobra um par', () => {
+    expect(separarNomes(['Dry Fish Girl', '건어물녀'])).toEqual({
+      usados: ['Dry Fish Girl'],
+      outros: ['건어물녀'],
+      sugestao: ['Dry Fish Girl (건어물녀)'],
+    });
+    expect(separarNomes(['Team Twinkle', 'Dry Fish Girl', '건어물녀'])).toMatchObject({ outros: ['건어물녀'], sugestao: null });
   });
 });
 
