@@ -7,6 +7,8 @@ const LIVRO: LivroNovel = {
   titulosAssociados: ['The Cat', '고양이'],
   autor: 'Ana <A>',
   artistas: null,
+  serie: null,
+  numeroSerie: null,
   ano: 2024,
   status: 'Completed',
   publisher: 'Readhive',
@@ -46,6 +48,23 @@ describe('gerarEpub', () => {
     expect(opf).toContain('properties="cover-image"');
     expect(opf).toContain('<dc:title>Cat &amp; Garden</dc:title>');
     expect(opf).toContain('<dc:creator>Ana &lt;A&gt;</dc:creator>');
+  });
+
+  it('põe série e número abaixo de Artist(s) e nos metadados', async () => {
+    const { ler } = await abrir({ ...LIVRO, artistas: 'Bia', serie: 'Cats & Co', numeroSerie: 1.5 });
+    expect(await ler('dados.xhtml')).toContain(
+      '<p><strong>Artist(s):</strong> Bia</p>\n<p><strong>Series:</strong> Cats &amp; Co</p>\n<p><strong>Number:</strong> 1.5</p>\n<p><strong>Year:'
+    );
+    const opf = await ler('livro.opf');
+    expect(opf).toContain('<meta name="calibre:series" content="Cats &amp; Co"/>');
+    expect(opf).toContain('<meta name="calibre:series_index" content="1.5"/>');
+    expect(opf).toContain('<meta refines="#serie" property="group-position">1.5</meta>');
+  });
+
+  it('não mostra nem grava série e número vazios', async () => {
+    const { ler } = await abrir(LIVRO);
+    expect(await ler('dados.xhtml')).not.toMatch(/Series|Number/);
+    expect(await ler('livro.opf')).not.toMatch(/series|collection|group-position/);
   });
 
   it('centraliza o título da folha de rosto no próprio h1', async () => {

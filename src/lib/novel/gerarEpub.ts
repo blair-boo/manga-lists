@@ -16,6 +16,9 @@ export interface LivroNovel {
   titulosAssociados: string[];
   autor: string | null;
   artistas: string | null;
+  serie: string | null;
+  /** Volume dentro da série; aceita decimal, como 1.5. */
+  numeroSerie: number | null;
   ano: number | null;
   status: string | null;
   /** Nome do site de origem, sem link. */
@@ -93,6 +96,8 @@ function paginaDeDados(livro: LivroNovel): string {
     ['Associated Names', livro.titulosAssociados.join(', ') || null],
     ['Author(s)', livro.autor],
     ['Artist(s)', livro.artistas],
+    ['Series', livro.serie],
+    ['Number', livro.numeroSerie === null ? null : String(livro.numeroSerie)],
     ['Year', livro.ano === null ? null : String(livro.ano)],
     ['Status', livro.status],
     ['Publisher', livro.publisher],
@@ -101,6 +106,23 @@ function paginaDeDados(livro: LivroNovel): string {
   const linhas = campos.filter(([, valor]) => valor).map(([nome, valor]) => `<p><strong>${nome}:</strong> ${xml(valor!)}</p>`);
   const sinopse = livro.sinopse ? `\n<div class="sinopse">\n<h2>Synopsis</h2>\n${paragrafos(livro.sinopse)}\n</div>` : '';
   return `<h1>${xml(livro.titulo.toUpperCase())}</h1>\n${linhas.join('\n')}${sinopse}`;
+}
+
+/** Série no padrão do EPUB 3 e no do Calibre, que outros leitores também usam. Número sem série não tem onde entrar. */
+function metadadosDaSerie({ serie, numeroSerie }: LivroNovel): string[] {
+  if (!serie) return [];
+  const linhas = [
+    `<meta property="belongs-to-collection" id="serie">${xml(serie)}</meta>`,
+    '<meta refines="#serie" property="collection-type">series</meta>',
+    `<meta name="calibre:series" content="${xml(serie)}"/>`,
+  ];
+  if (numeroSerie !== null) {
+    linhas.push(
+      `<meta refines="#serie" property="group-position">${numeroSerie}</meta>`,
+      `<meta name="calibre:series_index" content="${numeroSerie}"/>`
+    );
+  }
+  return linhas;
 }
 
 function paginaDeCapitulo(cap: LivroNovel['capitulos'][number], separadores: ReadonlySet<string>): string {
@@ -198,6 +220,7 @@ ${capitulos
     livro.sinopse && `<dc:description>${xml(livro.sinopse)}</dc:description>`,
     `<meta property="dcterms:modified">${new Date().toISOString().slice(0, 19)}Z</meta>`,
     livro.capa && '<meta name="cover" content="imagem-capa"/>',
+    ...metadadosDaSerie(livro),
   ].filter(Boolean);
 
   oebps.file(

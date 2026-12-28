@@ -129,6 +129,8 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
   const titulo = escolha.principal || tituloDigitado.trim();
   const [autor, setAutor] = useState(obra?.autor ?? '');
   const [artistas, setArtistas] = useState(obra?.artistas ?? '');
+  const [serie, setSerie] = useState('');
+  const [numeroSerie, setNumeroSerie] = useState('');
   const [ano, setAno] = useState(String(obra?.ano ?? ''));
   const [status, setStatus] = useState<string>(obra?.status_publicacao ?? '');
   const [sinopse, setSinopse] = useState(obra?.sinopse ?? '');
@@ -189,6 +191,8 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
       ...dados,
       titulo,
       titulosAssociados: titulosAssociados(titulos, escolha),
+      serie: serie.trim() || null,
+      numeroSerie: numeroSerie.trim() ? Number(numeroSerie) : null,
       status: status || null,
       publisher: publisher || null,
       capa,
@@ -304,6 +308,14 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
           <label className="format-campo">
             Artists
             <input type="text" value={artistas} onChange={(e) => setArtistas(e.target.value)} />
+          </label>
+          <label className="format-campo">
+            Series (optional)
+            <input type="text" value={serie} onChange={(e) => setSerie(e.target.value)} />
+          </label>
+          <label className="format-campo">
+            Number (optional)
+            <input type="number" min="0" step="any" value={numeroSerie} onChange={(e) => setNumeroSerie(e.target.value)} />
           </label>
           <label className="format-campo">
             Year
