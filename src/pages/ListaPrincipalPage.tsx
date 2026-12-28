@@ -14,6 +14,7 @@ import {
   IconeGradeView,
   IconeLimparFiltros,
   IconeListaView,
+  IconeKindle,
   IconeNostalgic,
   IconeSairModoEdicao,
   IconeVoltarTopo,
@@ -105,6 +106,7 @@ export function ListaPrincipalPage() {
   const [tagsSel, setTagsSel] = useState<string[]>(() => lerFiltrosSalvos().tagsSel);
   const [filtroFavorito, setFiltroFavorito] = useState<EstadoFiltro>(() => lerFiltrosSalvos().filtroFavorito);
   const [filtroNostalgic, setFiltroNostalgic] = useState<EstadoFiltro>(() => lerFiltrosSalvos().filtroNostalgic);
+  const [filtroKindle, setFiltroKindle] = useState<EstadoFiltro>(() => lerFiltrosSalvos().filtroKindle);
   const [filtroNovoCapitulo, setFiltroNovoCapitulo] = useState<EstadoFiltro>(
     () => lerFiltrosSalvos().filtroNovoCapitulo
   );
@@ -149,6 +151,7 @@ export function ListaPrincipalPage() {
       tagsSel,
       filtroFavorito,
       filtroNostalgic,
+      filtroKindle,
       filtroNovoCapitulo,
       filtroNovel,
       filtroUnsourced,
@@ -171,6 +174,7 @@ export function ListaPrincipalPage() {
     tagsSel,
     filtroFavorito,
     filtroNostalgic,
+    filtroKindle,
     filtroNovoCapitulo,
     filtroNovel,
     filtroUnsourced,
@@ -272,6 +276,7 @@ export function ListaPrincipalPage() {
       tagsSel,
       filtroFavorito,
       filtroNostalgic,
+      filtroKindle,
       filtroNovoCapitulo,
       filtroNovel,
       filtroUnsourced,
@@ -304,6 +309,7 @@ export function ListaPrincipalPage() {
     tagsSel,
     filtroFavorito,
     filtroNostalgic,
+    filtroKindle,
     filtroNovoCapitulo,
     filtroNovel,
     filtroUnsourced,
@@ -349,6 +355,7 @@ export function ListaPrincipalPage() {
     tagsSel,
     filtroFavorito,
     filtroNostalgic,
+    filtroKindle,
     filtroNovoCapitulo,
     filtroNovel,
     filtroUnsourced,
@@ -371,6 +378,7 @@ export function ListaPrincipalPage() {
     setTagsSel([]);
     setFiltroFavorito('off');
     setFiltroNostalgic('off');
+    setFiltroKindle('off');
     setFiltroNovoCapitulo('off');
     setFiltroNovel('off');
     setFiltroUnsourced('off');
@@ -438,6 +446,15 @@ export function ListaPrincipalPage() {
           aria-label="Nostalgic filter"
         >
           <IconeNostalgic />
+        </button>
+        <button
+          type="button"
+          className={`btn-icone kindle-filtro-botao ${classeEstadoFiltro(filtroKindle)}`}
+          onClick={() => setFiltroKindle(proximoEstadoFiltro)}
+          title={`Kindle - ${tituloEstadoFiltro(filtroKindle)}`}
+          aria-label="Kindle filter"
+        >
+          <IconeKindle />
         </button>
         <button
           type="button"

@@ -75,6 +75,11 @@ const COLUNAS_OBRAS = new Set<keyof Obra>([
   'pdf',
   'favorito',
   'nostalgic',
+  'kindle_em',
+  'kindle_site',
+  'kindle_primeiro_capitulo',
+  'kindle_ultimo_capitulo',
+  'epub_path',
   'criado_em',
   'atualizado_em',
 ]);

@@ -67,6 +67,16 @@ export interface Obra {
   favorito: boolean;
   /** Marcada como nostálgica (mangás antigos que amou). Independente por obra, não espelhada. */
   nostalgic: boolean;
+  /**
+   * Marca "Kindle" (migration 0035), por obra: `kindle_em` preenchido = marcada.
+   * Opcionais: obras gravadas antes da migration não têm os campos até o pull.
+   */
+  kindle_em?: string | null;
+  kindle_site?: string | null;
+  kindle_primeiro_capitulo?: number | null;
+  kindle_ultimo_capitulo?: number | null;
+  /** EPUB guardado no bucket privado `reader`. */
+  epub_path?: string | null;
   criado_em: string;
   atualizado_em: string;
 }

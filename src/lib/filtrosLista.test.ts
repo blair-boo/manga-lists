@@ -71,6 +71,14 @@ describe('obrasFiltradasOrdenadas', () => {
     expect(resultado.map((o) => o.id)).toEqual(['4']);
   });
 
+  it('filtroKindle: a data preenchida é a marca, e obra antiga sem o campo conta como desmarcada', () => {
+    const obras = [obraFake({ id: '1', titulo: 'A', kindle_em: '2026-01-01T00:00:00Z' }), obraFake({ id: '2', titulo: 'B' })];
+    const ids = (filtroKindle: 'incluir' | 'excluir') =>
+      obrasFiltradasOrdenadas(obras, semFontes, { ...FILTROS_PADRAO, filtroKindle }, 'titulo').map((o) => o.id);
+    expect(ids('incluir')).toEqual(['1']);
+    expect(ids('excluir')).toEqual(['2']);
+  });
+
   it('filtroNostalgic: incluir só mostra marcadas, excluir esconde as marcadas', () => {
     const obras = [
       obraFake({ id: '1', titulo: 'A', nostalgic: true }),
