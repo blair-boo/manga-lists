@@ -48,6 +48,12 @@ describe('gerarEpub', () => {
     expect(opf).toContain('<dc:creator>Ana &lt;A&gt;</dc:creator>');
   });
 
+  it('centraliza o título da folha de rosto no próprio h1', async () => {
+    // Há leitores que alinham todo h1 à esquerda: herdar do body não basta.
+    const { ler } = await abrir(LIVRO);
+    expect(await ler('estilo.css')).toMatch(/\.rosto h1 \{[^}]*text-align: center/);
+  });
+
   it('mantém todos os parágrafos e troca só os separadores escolhidos', async () => {
     const { ler } = await abrir(LIVRO);
     const cap1 = await ler('capitulo-001.xhtml');
