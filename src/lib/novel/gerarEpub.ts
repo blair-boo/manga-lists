@@ -41,7 +41,7 @@ h1 { line-height: 1.25; }
 .sinopse { margin-top: 1em; }
 .sumario h1 { font-size: 1.4em; text-align: center; margin: 1em 0; }
 .sumario ol { list-style-type: none; margin: 0; padding: 0; }
-.sumario li { margin: 0 0 0.8em; }
+.sumario li { font-size: 0.8em; line-height: 1.3; margin: 0 0 0.35em; }
 .capitulo h1 { font-size: 1.8em; font-weight: normal; text-align: left; margin: 1em 0 1em; }
 .separador { text-align: center; margin: 1.5em 0; }
 `;
