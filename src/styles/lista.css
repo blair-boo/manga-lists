@@ -226,16 +226,12 @@
   opacity: 0.7;
 }
 
-/* Marcas "Kindle" e "EPUB" no card; a de EPUB se destaca quando saiu capítulo depois do arquivo. */
+/* Marcas "Kindle" e "EPUB" no card. */
 .badge-kindle,
 .badge-epub {
   display: inline-flex;
   align-items: center;
   color: var(--text);
-}
-
-.badge-epub-desatualizado {
-  color: #d9822b;
 }
 
 /* Botão de embaralhar (Shuffle): mesmo btn-icone, "ativo" enquanto a lista
@@ -738,6 +734,13 @@ button.obra-card-nu-botao {
   .grid-obras {
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
     gap: 12px;
+  }
+
+  /* `.obra-card-capa img` (100%) vence `.icone-novo-capitulo` e o selo
+     cobriria a capa pequena: aqui a largura precisa do seletor mais forte. */
+  .obra-card-capa .icone-novo-capitulo {
+    width: 34px;
+    height: auto;
   }
 }
 

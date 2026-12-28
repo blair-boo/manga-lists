@@ -15,7 +15,7 @@ import {
   TituloEditavel,
 } from './ObraCardEdicao';
 import { updateObra } from '../db/repo';
-import { descreverEpub, epubDesatualizado, epubsDaObra } from '../lib/epubsObra';
+import { descreverEpub, epubsDaObra } from '../lib/epubsObra';
 import { percentualLido, temNovoCapitulo } from '../lib/obra';
 import { dominioDeUrl } from '../lib/scraperConfig';
 import type { Fonte, Obra } from '../types';
@@ -268,14 +268,13 @@ export function ObraCard({ obra, fontes, sitesAtivos, modoEdicao }: Props) {
   );
 }
 
-/** Obra com EPUB guardado; destacado quando saiu capítulo depois do arquivo. */
+/** Obra com EPUB guardado. */
 function BadgeEpub({ obra }: { obra: Obra }) {
   const epubs = epubsDaObra(obra);
   if (epubs.length === 0) return null;
-  const desatualizado = epubDesatualizado(obra);
-  const rotulo = `EPUB: ${epubs.map(descreverEpub).join('; ')}${desatualizado ? ` (new chapters, up to ${obra.ultimo_capitulo_lancado})` : ''}`;
+  const rotulo = `EPUB: ${epubs.map(descreverEpub).join('; ')}`;
   return (
-    <span className={`badge-epub${desatualizado ? ' badge-epub-desatualizado' : ''}`} role="img" title={rotulo} aria-label={rotulo}>
+    <span className="badge-epub" role="img" title={rotulo} aria-label={rotulo}>
       <IconeEpub tamanho={16} />
     </span>
   );

@@ -545,9 +545,3 @@
   font-size: 14px;
   text-align: left;
 }
-
-.secao-epub-aviso {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text);
-}
