@@ -10,8 +10,7 @@ import { updateObra, type NovaObra } from '../db/repo';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useListasPorCategoria } from '../hooks/useListas';
 import { useUrlDeArquivo } from '../hooks/useUrlDeArquivo';
-import { acharEpub, descreverEpub, epubsDaObra, faixaNoKindle, guardarEpubNaObra } from '../lib/epubsObra';
-import { faixaDeCapitulos } from '../lib/kindle';
+import { acharEpub, descreverEpub, epubsDaObra, faixaDeCapitulos, guardarEpubNaObra } from '../lib/epubsObra';
 import { escolherDuplicata } from '../lib/duplicatas';
 import { mensagemDeErro } from '../lib/erros';
 import { baixarImagemViaProxy } from '../lib/imageProxy';
@@ -227,13 +226,10 @@ function Livro({ novel, obra, aoRecomecar }: { novel: NovelTxt; obra: Obra | nul
     }
 
     if (obra) {
-      const { kindle_primeiro_capitulo: primeiro, kindle_ultimo_capitulo: ultimo } = faixaDeCapitulos(incluidos);
-      const copia = { publisher: publisher || null, volume, primeiro, ultimo };
+      const copia = { publisher: publisher || null, volume, ...faixaDeCapitulos(incluidos) };
       await updateObra(obra.id, {
         serie: serie.trim() || null,
         kindle_em: new Date().toISOString(),
-        kindle_site: copia.publisher,
-        ...faixaNoKindle(guardados, copia),
       });
       try {
         await guardarEpubNaObra(obra.id, epub, nomeArquivo, copia);

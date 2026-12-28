@@ -319,7 +319,6 @@ export function ImportarComixPage() {
         mangaupdates_url: aceitarLinks.mu ? comixObra.links.mangaupdates_url : null,
         mangadex_url: aceitarLinks.md ? comixObra.links.mangadex_url : null,
         mangabaka_url: aceitarLinks.mb ? comixObra.links.mangabaka_url : null,
-        pdf: false,
         favorito: false,
         nostalgic: false,
       };

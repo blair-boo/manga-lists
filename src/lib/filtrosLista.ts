@@ -1,4 +1,4 @@
-import { capitulosAtrasados, familiaDeTipo, temNovoCapitulo } from './obra';
+import { capitulosAtrasados, familiaDeTipo, temEpub, temNovoCapitulo } from './obra';
 import type { Fonte, Obra } from '../types';
 
 /**
@@ -89,6 +89,7 @@ export interface FiltrosSalvos {
   filtroFavorito: EstadoFiltro;
   filtroNostalgic: EstadoFiltro;
   filtroKindle: EstadoFiltro;
+  filtroEpub: EstadoFiltro;
   filtroNovoCapitulo: EstadoFiltro;
   filtroNovel: EstadoFiltro;
   filtroUnsourced: EstadoFiltro;
@@ -116,6 +117,7 @@ export const FILTROS_PADRAO: FiltrosSalvos = {
   filtroFavorito: 'off',
   filtroNostalgic: 'off',
   filtroKindle: 'off',
+  filtroEpub: 'off',
   filtroNovoCapitulo: 'off',
   filtroNovel: 'off',
   filtroUnsourced: 'off',
@@ -148,6 +150,7 @@ export function lerFiltrosSalvos(): FiltrosSalvos {
       filtroFavorito: estadoFiltroValido(dados.filtroFavorito),
       filtroNostalgic: estadoFiltroValido(dados.filtroNostalgic),
       filtroKindle: estadoFiltroValido(dados.filtroKindle),
+      filtroEpub: estadoFiltroValido(dados.filtroEpub),
       filtroNovoCapitulo: estadoFiltroValido(dados.filtroNovoCapitulo),
       filtroNovel: estadoFiltroValido(dados.filtroNovel),
       filtroUnsourced: estadoFiltroValido(dados.filtroUnsourced),
@@ -176,6 +179,7 @@ export function temFiltroAtivo(f: FiltrosSalvos): boolean {
     f.filtroFavorito !== 'off' ||
     f.filtroNostalgic !== 'off' ||
     f.filtroKindle !== 'off' ||
+    f.filtroEpub !== 'off' ||
     f.filtroNovoCapitulo !== 'off' ||
     f.filtroNovel !== 'off' ||
     f.filtroUnsourced !== 'off' ||
@@ -255,6 +259,7 @@ export function obrasFiltradasOrdenadas(
       passaFiltro(filtros.filtroFavorito, o.favorito) &&
       passaFiltro(filtros.filtroNostalgic, o.nostalgic) &&
       passaFiltro(filtros.filtroKindle, !!o.kindle_em) &&
+      passaFiltro(filtros.filtroEpub, temEpub(o)) &&
       passaFiltro(filtros.filtroNovoCapitulo, temNovoCapitulo(o)) &&
       passaFiltro(filtros.filtroNovel, familiaDeTipo(o.tipo) === 'novel') &&
       passaFiltro(filtros.filtroUnsourced, semFonte(o)) &&

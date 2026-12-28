@@ -14,6 +14,7 @@ import {
   IconeGradeView,
   IconeLimparFiltros,
   IconeListaView,
+  IconeEpub,
   IconeKindle,
   IconeNostalgic,
   IconeSairModoEdicao,
@@ -107,6 +108,7 @@ export function ListaPrincipalPage() {
   const [filtroFavorito, setFiltroFavorito] = useState<EstadoFiltro>(() => lerFiltrosSalvos().filtroFavorito);
   const [filtroNostalgic, setFiltroNostalgic] = useState<EstadoFiltro>(() => lerFiltrosSalvos().filtroNostalgic);
   const [filtroKindle, setFiltroKindle] = useState<EstadoFiltro>(() => lerFiltrosSalvos().filtroKindle);
+  const [filtroEpub, setFiltroEpub] = useState<EstadoFiltro>(() => lerFiltrosSalvos().filtroEpub);
   const [filtroNovoCapitulo, setFiltroNovoCapitulo] = useState<EstadoFiltro>(
     () => lerFiltrosSalvos().filtroNovoCapitulo
   );
@@ -152,6 +154,7 @@ export function ListaPrincipalPage() {
       filtroFavorito,
       filtroNostalgic,
       filtroKindle,
+      filtroEpub,
       filtroNovoCapitulo,
       filtroNovel,
       filtroUnsourced,
@@ -175,6 +178,7 @@ export function ListaPrincipalPage() {
     filtroFavorito,
     filtroNostalgic,
     filtroKindle,
+    filtroEpub,
     filtroNovoCapitulo,
     filtroNovel,
     filtroUnsourced,
@@ -277,6 +281,7 @@ export function ListaPrincipalPage() {
       filtroFavorito,
       filtroNostalgic,
       filtroKindle,
+      filtroEpub,
       filtroNovoCapitulo,
       filtroNovel,
       filtroUnsourced,
@@ -310,6 +315,7 @@ export function ListaPrincipalPage() {
     filtroFavorito,
     filtroNostalgic,
     filtroKindle,
+    filtroEpub,
     filtroNovoCapitulo,
     filtroNovel,
     filtroUnsourced,
@@ -356,6 +362,7 @@ export function ListaPrincipalPage() {
     filtroFavorito,
     filtroNostalgic,
     filtroKindle,
+    filtroEpub,
     filtroNovoCapitulo,
     filtroNovel,
     filtroUnsourced,
@@ -379,6 +386,7 @@ export function ListaPrincipalPage() {
     setFiltroFavorito('off');
     setFiltroNostalgic('off');
     setFiltroKindle('off');
+    setFiltroEpub('off');
     setFiltroNovoCapitulo('off');
     setFiltroNovel('off');
     setFiltroUnsourced('off');
@@ -455,6 +463,15 @@ export function ListaPrincipalPage() {
           aria-label="Kindle filter"
         >
           <IconeKindle />
+        </button>
+        <button
+          type="button"
+          className={`btn-icone epub-filtro-botao ${classeEstadoFiltro(filtroEpub)}`}
+          onClick={() => setFiltroEpub(proximoEstadoFiltro)}
+          title={`EPUB - ${tituloEstadoFiltro(filtroEpub)}`}
+          aria-label="EPUB filter"
+        >
+          <IconeEpub />
         </button>
         <button
           type="button"

@@ -3,16 +3,20 @@ import { updateObra } from '../db/repo';
 import type { EpubGuardado, Obra } from '../types';
 import { apagarEpubs, enviarEpub } from './epubStorage';
 import { newId } from './id';
+import type { CapituloNovel } from './novel/lerTxt';
 
 /** O que torna uma cópia diferente da outra: gerar a mesma combinação substitui. */
 export type CombinacaoEpub = Pick<EpubGuardado, 'publisher' | 'volume'>;
 
+type CamposEpub = Pick<
+  Obra,
+  'epubs' | 'epub_path' | 'kindle_em' | 'kindle_site' | 'kindle_primeiro_capitulo' | 'kindle_ultimo_capitulo'
+>;
+
 const ID_LEGADO = 'legado';
 
 /** EPUBs guardados, do mais novo para o mais antigo. Inclui a cópia única de antes da migration 0036. */
-export function epubsDaObra(
-  obra: Pick<Obra, 'epubs' | 'epub_path' | 'kindle_em' | 'kindle_site' | 'kindle_primeiro_capitulo' | 'kindle_ultimo_capitulo'>
-): EpubGuardado[] {
+export function epubsDaObra(obra: CamposEpub): EpubGuardado[] {
   const lista = [...(obra.epubs ?? [])];
   if (obra.epub_path && !lista.some((e) => e.path === obra.epub_path)) {
     lista.push({
@@ -29,17 +33,17 @@ export function epubsDaObra(
   return lista.sort((a, b) => (b.gerado_em ?? '').localeCompare(a.gerado_em ?? ''));
 }
 
-/** Capítulos no aparelho: os deste arquivo mais os dos outros volumes do mesmo publisher. */
-export function faixaNoKindle(
-  lista: EpubGuardado[],
-  novo: Pick<EpubGuardado, 'publisher' | 'volume' | 'primeiro' | 'ultimo'>
-): Required<Pick<Obra, 'kindle_primeiro_capitulo' | 'kindle_ultimo_capitulo'>> {
-  const volumes = lista.filter((e) => normalizar(e.publisher) === normalizar(novo.publisher) && e.volume !== novo.volume);
-  const numeros = [novo, ...volumes].flatMap((e) => [e.primeiro, e.ultimo]).filter((n): n is number => n !== null);
-  return {
-    kindle_primeiro_capitulo: numeros.length > 0 ? Math.min(...numeros) : null,
-    kindle_ultimo_capitulo: numeros.length > 0 ? Math.max(...numeros) : null,
-  };
+/** Menor e maior número entre os títulos; nulos quando nenhum título tem número. */
+export function faixaDeCapitulos(capitulos: Pick<CapituloNovel, 'numero'>[]): Pick<EpubGuardado, 'primeiro' | 'ultimo'> {
+  const numeros = capitulos.map((c) => c.numero).filter((n): n is number => n !== null);
+  if (numeros.length === 0) return { primeiro: null, ultimo: null };
+  return { primeiro: Math.min(...numeros), ultimo: Math.max(...numeros) };
+}
+
+/** Saiu capítulo depois do último que há nos EPUBs guardados. Sem um dos números, não dá pra saber. */
+export function epubDesatualizado(obra: CamposEpub & Pick<Obra, 'ultimo_capitulo_lancado'>): boolean {
+  const ultimos = epubsDaObra(obra).flatMap((e) => (e.ultimo === null ? [] : [e.ultimo]));
+  return ultimos.length > 0 && obra.ultimo_capitulo_lancado != null && obra.ultimo_capitulo_lancado > Math.max(...ultimos);
 }
 
 const normalizar = (publisher: string | null) => (publisher ?? '').trim().toLowerCase();

@@ -168,7 +168,6 @@ export async function criarContraparteVinculada(obraOrigem: Obra, tipoNovo: Fami
     mangaupdates_url: obraOrigem.mangaupdates_url,
     mangadex_url: obraOrigem.mangadex_url,
     mangabaka_url: obraOrigem.mangabaka_url,
-    pdf: false,
     favorito: false,
     nostalgic: false,
   });

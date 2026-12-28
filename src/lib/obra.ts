@@ -74,3 +74,8 @@ export function livreSeDiferente(lancado: number | null | undefined, livre: numb
   if (lancado == null || livre == null || livre >= lancado) return null;
   return livre;
 }
+
+/** Há EPUB guardado na obra: a lista da migration 0036 ou a cópia única de antes dela. */
+export function temEpub(obra: Pick<Obra, 'epubs' | 'epub_path'>): boolean {
+  return (obra.epubs?.length ?? 0) > 0 || !!obra.epub_path;
+}

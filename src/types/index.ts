@@ -63,17 +63,17 @@ export interface Obra {
   mangaupdates_url: string | null;
   mangadex_url: string | null;
   mangabaka_url: string | null;
-  /** A obra tem PDF? Independente por obra (não espelhado). */
-  pdf: boolean;
   /** Marcada como favorita (Handout favoritos). Independente por obra, não espelhada. */
   favorito: boolean;
   /** Marcada como nostálgica (mangás antigos que amou). Independente por obra, não espelhada. */
   nostalgic: boolean;
   /**
-   * Marca "Kindle" (migration 0035), por obra: `kindle_em` preenchido = marcada.
-   * Opcionais: obras gravadas antes da migration não têm os campos até o pull.
+   * Marca "Kindle" (migration 0035), por obra: preenchido = marcada. Não depende
+   * de haver EPUB guardado. Opcionais: obras gravadas antes da migration não têm
+   * os campos até o pull.
    */
   kindle_em?: string | null;
+  /** Estes três só descrevem a cópia única de `epub_path`; as novas levam os dados na lista `epubs`. */
   kindle_site?: string | null;
   kindle_primeiro_capitulo?: number | null;
   kindle_ultimo_capitulo?: number | null;
