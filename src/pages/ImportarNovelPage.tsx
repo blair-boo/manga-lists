@@ -225,10 +225,10 @@ function Formulario({ nu, obras, obra, adaptacao }: FormularioProps) {
 
       <section className="importar-secao">
         <h3>Details</h3>
-        <Campo rotulo="Author" valor={autor} valorNu={autores.usados.join(', ')} outros={autores.outros} aoUsar={setAutor}>
+        <Campo rotulo="Author" valor={autor} valorNu={autores.usados.join(', ')} outros={autores.outros} juntos={autores.sugestao?.join(', ')} aoUsar={setAutor}>
           <input type="text" value={autor} onChange={(e) => setAutor(e.target.value)} />
         </Campo>
-        <Campo rotulo="Artists" valor={artista} valorNu={artistas.usados.join(', ')} outros={artistas.outros} aoUsar={setArtista}>
+        <Campo rotulo="Artists" valor={artista} valorNu={artistas.usados.join(', ')} outros={artistas.outros} juntos={artistas.sugestao?.join(', ')} aoUsar={setArtista}>
           <input type="text" value={artista} onChange={(e) => setArtista(e.target.value)} />
         </Campo>
         <Campo rotulo="Year" valor={ano} valorNu={String(nu.ano ?? '')} aoUsar={setAno}>
@@ -356,6 +356,7 @@ function Campo({
   valor,
   valorNu,
   outros = [],
+  juntos,
   soBotao = false,
   aoUsar,
   children,
@@ -365,6 +366,8 @@ function Campo({
   valorNu: string;
   /** Grafias do mesmo campo em outra escrita, só como informação. */
   outros?: string[];
+  /** O valor com essas grafias já juntas, para ela confirmar. */
+  juntos?: string;
   /** Só o botão de restaurar, sem repetir o valor do Novel Updates (textos longos). */
   soBotao?: boolean;
   aoUsar: (valor: string) => void;
@@ -376,7 +379,7 @@ function Campo({
         {rotulo}
         {children}
       </label>
-      {valorNu && valorNu !== valor.trim() && (
+      {valorNu && valorNu !== valor.trim() && valor.trim() !== juntos && (
         <div className="importar-campo-nu">
           {!soBotao && <span>Novel Updates: {valorNu}</span>}
           <button
@@ -389,7 +392,16 @@ function Campo({
           </button>
         </div>
       )}
-      {outros.length > 0 && <span className="importar-ja-existe">Also listed as {outros.join(', ')}</span>}
+      {outros.length > 0 && valor.trim() !== juntos && (
+        <div className="importar-campo-nu">
+          <span className="importar-ja-existe">Also listed as {outros.join(', ')}</span>
+          {juntos && (
+            <button type="button" title={`Use "${juntos}"`} aria-label={`Join both names for ${rotulo}`} onClick={() => aoUsar(juntos)}>
+              Join
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

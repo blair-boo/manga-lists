@@ -1,5 +1,6 @@
 import type { Obra, StatusPublicacao } from '../types';
 import { normalizarTitulo } from './duplicatas';
+import { mesmoNomeCoreano } from './nomesCoreanos';
 import { ehRomano } from './novelupdates';
 import { familiaDeTipo } from './obra';
 
@@ -109,14 +110,39 @@ export function interpretarStatusNu(linhas: string[]): { status: StatusPublicaca
   return { status: null, detalhe: linhas.join(', ') || null };
 }
 
+export interface NomesSeparados {
+  usados: string[];
+  /** Nomes em outra escrita que não deu para ligar a ninguém. */
+  outros: string[];
+  /** `usados` com o único par que sobrou já junto: provável, mas só ela pode confirmar. */
+  sugestao: string[] | null;
+}
+
 /**
- * O NU lista a mesma pessoa em duas escritas ("Monstera" e "몬스테라"). Havendo
- * nome em escrita latina, ele é o usado, e os outros só aparecem como dica.
+ * O NU lista a mesma pessoa em duas escritas ("Monstera" e "몬스테라"), sem dizer
+ * quem é quem. Quando o som confirma, o nome vira "Monstera (몬스테라)"; senão, o
+ * latino é o usado e o outro só aparece como dica.
  */
-export function separarNomes(nomes: string[]): { usados: string[]; outros: string[] } {
+export function separarNomes(nomes: string[]): NomesSeparados {
   const latinos = nomes.filter(ehRomano);
-  if (latinos.length === 0) return { usados: nomes, outros: [] };
-  return { usados: latinos, outros: nomes.filter((n) => !ehRomano(n)) };
+  const originais = nomes.filter((n) => !ehRomano(n));
+  if (latinos.length === 0) return { usados: nomes, outros: [], sugestao: null };
+
+  const pares = new Map<string, string>();
+  for (const latino of latinos) {
+    const candidatos = originais.filter((o) => mesmoNomeCoreano(latino, o));
+    // Só junta quando a ligação é única nos dois sentidos.
+    if (candidatos.length === 1 && latinos.filter((l) => mesmoNomeCoreano(l, candidatos[0])).length === 1) {
+      pares.set(latino, candidatos[0]);
+    }
+  }
+  const juntar = (mapa: Map<string, string>) => latinos.map((l) => (mapa.has(l) ? `${l} (${mapa.get(l)})` : l));
+
+  const juntos = new Set(pares.values());
+  const outros = originais.filter((o) => !juntos.has(o));
+  const semPar = latinos.filter((l) => !pares.has(l));
+  const sugestao = outros.length === 1 && semPar.length === 1 ? juntar(new Map([...pares, [semPar[0], outros[0]]])) : null;
+  return { usados: juntar(pares), outros, sugestao };
 }
 
 /** Chave de comparação que também distingue títulos em escrita não latina. */
