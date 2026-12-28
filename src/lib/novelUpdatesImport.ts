@@ -128,12 +128,12 @@ export interface OpcaoTitulo {
   titulo: string;
   /** Já está cadastrado na obra (título ou alternativo). */
   daObra: boolean;
-  /** Entra marcado: tudo que a obra já tem, mais os do NU em escrita latina. */
+  /** Entra marcado: tudo que a obra já tem, mais os novos em escrita latina. */
   marcado: boolean;
 }
 
-/** Todos os títulos conhecidos, sem repetir, começando pelos que a obra já tem. */
-export function juntarTitulos(nu: NovelUpdatesObra, obra: Obra | null): OpcaoTitulo[] {
+/** Junta os títulos da obra (se houver) com os que vieram de fora, sem repetir, os da obra primeiro. */
+export function juntarTitulos(novos: string[], obra: Pick<Obra, 'titulo' | 'titulos_alternativos'> | null): OpcaoTitulo[] {
   const vistos = new Set<string>();
   const opcoes: OpcaoTitulo[] = [];
   const incluir = (titulos: string[], daObra: boolean) => {
@@ -146,7 +146,7 @@ export function juntarTitulos(nu: NovelUpdatesObra, obra: Obra | null): OpcaoTit
     }
   };
   if (obra) incluir([obra.titulo, ...(obra.titulos_alternativos ?? [])], true);
-  incluir([nu.titulo, ...nu.associados], false);
+  incluir(novos, false);
   return opcoes;
 }
 

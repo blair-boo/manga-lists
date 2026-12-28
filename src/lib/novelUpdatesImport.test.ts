@@ -78,7 +78,7 @@ describe('separarNomes', () => {
 
 describe('juntarTitulos', () => {
   it('junta tudo sem repetir, com os da obra primeiro e marcados', () => {
-    const opcoes = juntarTitulos(nu, obra({ titulo: 'Grant me your grace', titulos_alternativos: ['Graça'] }));
+    const opcoes = juntarTitulos([nu.titulo, ...nu.associados], obra({ titulo: 'Grant me your grace', titulos_alternativos: ['Graça'] }));
     expect(opcoes.map((o) => [o.titulo, o.daObra, o.marcado])).toEqual([
       ['Grant me your grace', true, true],
       ['Graça', true, true],

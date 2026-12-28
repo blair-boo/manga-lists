@@ -193,3 +193,72 @@
   font-size: 13px;
   margin: 0;
 }
+
+/* Settings > Novels: TXT para EPUB. */
+.format-secao h3 {
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+
+.format-problemas {
+  margin: 0;
+  padding: 10px 12px 10px 28px;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: 13px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.format-capitulos summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.format-capitulos ol {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.format-capitulos li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.format-capitulos input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.format-capitulos input[type='text'] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.format-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.format-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.format-capa {
+  width: 140px;
+  border-radius: 6px;
+}
