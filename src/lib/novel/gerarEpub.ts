@@ -31,9 +31,10 @@ const CSS = `body { margin: 0 5%; text-align: left; line-height: 1.6; }
 p { margin: 0 0 1em; text-indent: 0; text-align: left; }
 h1 { line-height: 1.25; }
 .capa { margin: 0; padding: 0; text-align: center; }
+.capa div { text-align: center; }
 .capa img { max-width: 100%; max-height: 100%; }
 .rosto { text-align: center; padding-top: 2em; }
-.rosto h1 { font-size: 2em; margin: 0 0 0.6em; }
+.rosto h1 { font-size: 2em; text-align: center; margin: 0 0 0.6em; }
 .rosto p { text-align: center; }
 .dados h1 { font-size: 1.3em; text-align: center; margin: 1em 0 2.5em; }
 .dados p { font-size: 0.8em; line-height: 1.3; margin: 0 0 0.35em; }
