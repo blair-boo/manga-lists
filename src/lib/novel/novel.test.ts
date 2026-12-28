@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { nomeArquivoEpub } from './arquivoEpub';
 import { conferirCapitulos, pareceIlegivel } from './conferir';
+import { descreverProblema, resumirNumeros } from './descreverProblema';
 import { descobrirSite, lerTxtNovel, numeroDoTitulo, type CapituloNovel } from './lerTxt';
 import { encontrarSeparadores } from './separadores';
 
@@ -112,9 +114,15 @@ describe('conferirCapitulos', () => {
     ]);
   });
 
+  it('aponta um arquivo que começa no meio da novel', () => {
+    expect(conferirCapitulos([cap('Chapter 4'), cap('Chapter 5')])).toEqual([{ tipo: 'faltando', capitulos: [], numeros: [1, 2, 3] }]);
+  });
+
   it('aponta posições puladas no download, mesmo sem número no título', () => {
     const problemas = conferirCapitulos([cap('Rain', undefined, 1), cap('Snow', undefined, 3)]);
     expect(problemas).toEqual([{ tipo: 'falhou', capitulos: [0], numeros: [2] }]);
+    // Mesmo buraco na numeração e na posição: um aviso só.
+    expect(tipos([cap('Chapter 1', undefined, 1), cap('Chapter 3', undefined, 3)])).toEqual(['faltando']);
   });
 
   it('aponta repetidos por número e por texto, mas não partes do mesmo capítulo', () => {
@@ -147,5 +155,20 @@ describe('encontrarSeparadores', () => {
       ['.', 1, [0], false],
       ['…', 1, [1], false],
     ]);
+  });
+});
+
+describe('textos e nomes', () => {
+  it('resume números em faixas e descreve o problema', () => {
+    expect(resumirNumeros([3, 4, 5, 9])).toBe('3-5, 9');
+    const caps = [cap('Chapter 1'), cap('Chapter 4')];
+    expect(conferirCapitulos(caps).map((p) => descreverProblema(p, caps))).toEqual([
+      'Missing from the numbering: 2-3, after "Chapter 1" (line 1).',
+    ]);
+  });
+
+  it('nomeia o EPUB no padrão dos TXTs', () => {
+    expect(nomeArquivoEpub('Café & the Cat’s Garden', 'Sleepy Translations')).toBe('Cafe_the_Cats_Garden-SleepyTranslations_EN.epub');
+    expect(nomeArquivoEpub('고양이', null)).toBe('Novel_EN.epub');
   });
 });

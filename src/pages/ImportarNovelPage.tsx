@@ -6,9 +6,12 @@ import { createObra, criarObraVinculada, updateObra, type NovaObra } from '../db
 import { ERRO_BANCO_LOCAL_TRAVADO } from '../sync/sync';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useListasPorCategoria } from '../hooks/useListas';
+import { useUrlDeArquivo } from '../hooks/useUrlDeArquivo';
+import { EscolhaTitulos } from '../components/EscolhaTitulos';
 import { FavoritoNovelUpdates } from '../components/FavoritoNovelUpdates';
 import { useToast } from '../components/Toast';
 import { VinculoObraSelect } from '../components/VinculoObraSelect';
+import { escolhaInicial, titulosAssociados } from '../lib/novel/escolhaTitulos';
 import { deletarCapaAntigaSeDiferente } from '../lib/capaStorage';
 import { mensagemDeErro } from '../lib/erros';
 import { baixarImagemViaProxy } from '../lib/imageProxy';
@@ -21,7 +24,7 @@ import {
   type NovelUpdatesObra,
 } from '../lib/novelUpdatesImport';
 import { familiaDeTipo } from '../lib/obra';
-import { salvarCamposObra } from '../lib/salvarObra';
+import { salvarCamposObra, somenteAlterados } from '../lib/salvarObra';
 import { uploadCapa } from '../lib/uploadCapa';
 import { classificarValoresLista } from '../lib/valoresLista';
 import type { Obra, StatusPublicacao } from '../types';
@@ -124,7 +127,7 @@ function Formulario({ nu, obras, obra, adaptacao }: FormularioProps) {
   const tagsConhecidas = useListasPorCategoria('tag');
 
   // --- Valores do Novel Updates ----------------------------------------------
-  const titulos = useMemo(() => juntarTitulos(nu, obra), [nu, obra]);
+  const titulos = useMemo(() => juntarTitulos([nu.titulo, ...nu.associados], obra), [nu, obra]);
   const statusNu = useMemo(() => interpretarStatusNu(nu.status), [nu]);
   const autores = useMemo(() => separarNomes(nu.autores), [nu]);
   const artistas = useMemo(() => separarNomes(nu.artistas), [nu]);
@@ -132,8 +135,8 @@ function Formulario({ nu, obras, obra, adaptacao }: FormularioProps) {
   const podeAnotarStatus = linhaStatus !== null && !(obra?.observacoes ?? '').includes(linhaStatus);
 
   // --- Campos editáveis: o que a obra já tem sempre vem na frente --------------
-  const [principal, setPrincipal] = useState(titulos[0].titulo);
-  const [marcados, setMarcados] = useState(() => new Set(titulos.filter((t) => t.marcado).map((t) => t.titulo)));
+  const [escolhaTitulos, setEscolhaTitulos] = useState(() => escolhaInicial(titulos));
+  const principal = escolhaTitulos.principal;
   const [autor, setAutor] = useState(obra?.autor || autores.usados.join(', '));
   const [artista, setArtista] = useState(obra?.artistas || artistas.usados.join(', '));
   const [ano, setAno] = useState(String(obra?.ano ?? nu.ano ?? ''));
@@ -152,10 +155,6 @@ function Formulario({ nu, obras, obra, adaptacao }: FormularioProps) {
   const capaArquivoUrl = useUrlDeArquivo(capaArquivo);
   const inputCapaRef = useRef<HTMLInputElement>(null);
 
-  function alternarTitulo(titulo: string) {
-    setMarcados((atual) => alternar(atual, titulo));
-  }
-
   async function obterCapa(): Promise<File> {
     if (capaArquivo) return capaArquivo;
     const blob = nu.capaBase64 ? await (await fetch(nu.capaBase64)).blob() : (await baixarImagemViaProxy(nu.capaUrl!)).blob;
@@ -163,13 +162,13 @@ function Formulario({ nu, obras, obra, adaptacao }: FormularioProps) {
     return new File([blob], `capa.${ext}`, { type: blob.type });
   }
 
-  const { executar: salvar, executando: salvando, erro } = useAsyncAction(async () => {
+  const { executar: salvar, executando: salvando, erro } = useAsyncAction(async (formatarDepois: boolean) => {
     if (!(await verificarBancoLocal())) throw new Error(ERRO_BANCO_LOCAL_TRAVADO);
     if (!obra && obras.some((o) => ehNovel(o) && o.titulo.trim().toLowerCase() === principal.toLowerCase())) {
       throw new Error(`You already have a novel called "${principal}". Choose it above to update it.`);
     }
 
-    const alternativos = titulos.map((t) => t.titulo).filter((t) => t !== principal && marcados.has(t));
+    const alternativos = titulosAssociados(titulos, escolhaTitulos);
     const notas = podeAnotarStatus && anotarStatus ? [obra?.observacoes, linhaStatus].filter(Boolean).join('\n') : null;
     const campos: Partial<NovaObra> = {
       titulo: principal,
@@ -213,7 +212,7 @@ function Formulario({ nu, obras, obra, adaptacao }: FormularioProps) {
     }
 
     mostrarToast(obra ? 'Work updated ✓' : 'Work saved ✓');
-    navigate(`/obra/${salva.id}`);
+    navigate(formatarDepois ? `/settings/novels?obra=${salva.id}` : `/obra/${salva.id}`);
   });
 
   return (
@@ -221,37 +220,7 @@ function Formulario({ nu, obras, obra, adaptacao }: FormularioProps) {
       <section className="importar-secao">
         <h3>Titles</h3>
         <p className="importar-ja-existe">Choose the main title. The checked ones are kept as associated names.</p>
-        <ul className="importar-titulos">
-          {titulos.map(({ titulo, daObra }) => (
-            <li key={titulo}>
-              <input
-                type="radio"
-                name="titulo-principal"
-                aria-label={`Use "${titulo}" as the main title`}
-                title="Main title"
-                checked={principal === titulo}
-                onChange={() => {
-                  // O título que deixa de ser o principal continua como associado.
-                  setMarcados((atual) => new Set(atual).add(principal));
-                  setPrincipal(titulo);
-                }}
-              />
-              <label className="importar-linha">
-                <input
-                  type="checkbox"
-                  checked={principal === titulo || marcados.has(titulo)}
-                  disabled={principal === titulo}
-                  onChange={() => alternarTitulo(titulo)}
-                />
-                <span className="importar-titulo-texto">
-                  {titulo}
-                  {principal === titulo && <strong> (main)</strong>}
-                  {obra && !daObra && <span className="importar-ja-existe"> new</span>}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <EscolhaTitulos opcoes={titulos} escolha={escolhaTitulos} aoMudar={setEscolhaTitulos} mostrarNovos={obra !== null} />
       </section>
 
       <section className="importar-secao">
@@ -327,8 +296,11 @@ function Formulario({ nu, obras, obra, adaptacao }: FormularioProps) {
       <SecaoValores titulo="Tags" selecao={tags} />
 
       <div className="importar-acoes">
-        <button type="button" disabled={salvando} onClick={() => void salvar()}>
+        <button type="button" disabled={salvando} onClick={() => void salvar(false)}>
           {salvando ? 'Saving…' : 'Save'}
+        </button>
+        <button type="button" disabled={salvando} onClick={() => void salvar(true)}>
+          Save and format
         </button>
       </div>
       {erro && <p className="importar-erro">Could not save: {erro}</p>}
@@ -377,23 +349,6 @@ function alternar(conjunto: Set<string>, valor: string): Set<string> {
   const novo = new Set(conjunto);
   if (!novo.delete(valor)) novo.add(valor);
   return novo;
-}
-
-function somenteAlterados(campos: Partial<NovaObra>, obra: Obra): Partial<NovaObra> {
-  return Object.fromEntries(
-    Object.entries(campos).filter(([campo, valor]) => JSON.stringify(valor) !== JSON.stringify(obra[campo as keyof Obra] ?? null))
-  );
-}
-
-function useUrlDeArquivo(arquivo: File | null): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!arquivo) return;
-    const nova = URL.createObjectURL(arquivo);
-    setUrl(nova);
-    return () => URL.revokeObjectURL(nova);
-  }, [arquivo]);
-  return arquivo ? url : null;
 }
 
 /** Campo editável que avisa quando o Novel Updates tem um valor diferente. */

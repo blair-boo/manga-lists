@@ -35,3 +35,10 @@ export async function salvarCamposObra(
   }
   await updateObra(obra.id, patch);
 }
+
+/** Só os campos cujo valor muda em relação à obra, para não gerar gravação à toa. */
+export function somenteAlterados(campos: Partial<NovaObra>, obra: Obra): Partial<NovaObra> {
+  return Object.fromEntries(
+    Object.entries(campos).filter(([campo, valor]) => JSON.stringify(valor) !== JSON.stringify(obra[campo as keyof Obra] ?? null))
+  );
+}

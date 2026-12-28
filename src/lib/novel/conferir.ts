@@ -134,6 +134,12 @@ export function conferirCapitulos(capitulos: CapituloNovel[]): Problema[] {
     const chave = serieDoTitulo(cap);
     series.set(chave, [...(series.get(chave) ?? []), { indice, numero: cap.numero }]);
   });
+  const maiorSerie = [...series.values()].sort((a, b) => b.length - a.length)[0] ?? [];
+  const primeiroNumero = Math.floor(Math.min(...maiorSerie.map((i) => i.numero)));
+  if (maiorSerie.length > 1 && primeiroNumero > 1) {
+    // O arquivo começa no meio da novel.
+    problemas.push({ tipo: 'faltando', capitulos: [], numeros: Array.from({ length: primeiroNumero - 1 }, (_, k) => k + 1) });
+  }
   for (const itens of series.values()) {
     for (const numeros of buracos(itens)) {
       const antes = itens.findLast((i) => Math.floor(i.numero) === numeros![0] - 1);
@@ -148,6 +154,8 @@ export function conferirCapitulos(capitulos: CapituloNovel[]): Problema[] {
   const posicoes = capitulos.flatMap((c, indice) => (c.posicao === null ? [] : [{ indice, numero: c.posicao }]));
   for (const numeros of buracos(posicoes)) {
     const antes = posicoes.findLast((p) => p.numero === numeros![0] - 1);
+    // O mesmo buraco já foi apontado pela numeração dos títulos.
+    if (problemas.some((p) => p.tipo === 'faltando' && p.capitulos[0] === antes?.indice && p.numeros?.join() === numeros!.join())) continue;
     problemas.push({ tipo: 'falhou', capitulos: antes ? [antes.indice] : [], numeros });
   }
 

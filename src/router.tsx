@@ -12,6 +12,7 @@ import { GenerosTagsPage } from './pages/GenerosTagsPage';
 import { SourcesPage } from './pages/SourcesPage';
 import { ImagesPage } from './pages/ImagesPage';
 import { FormatPage } from './pages/FormatPage';
+import { FormatNovelPage } from './pages/FormatNovelPage';
 import { BackupPage } from './pages/BackupPage';
 import { ReaderPage } from './pages/ReaderPage';
 
@@ -37,6 +38,7 @@ export const router = createBrowserRouter(
             { path: 'sources', element: <SourcesPage /> },
             { path: 'images', element: <ImagesPage /> },
             { path: 'format', element: <FormatPage /> },
+            { path: 'novels', element: <FormatNovelPage /> },
             { path: 'backup', element: <BackupPage /> },
           ],
         },
