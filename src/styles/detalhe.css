@@ -502,3 +502,23 @@
   padding: 6px 10px;
 }
 
+
+/* Marca "Kindle" e EPUB guardado. */
+.secao-kindle,
+.secao-kindle-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.secao-kindle-capitulo {
+  width: 84px;
+}
+
+.secao-kindle-aviso {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+}

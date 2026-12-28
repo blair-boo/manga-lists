@@ -213,6 +213,28 @@
   opacity: 0.7;
 }
 
+.kindle-filtro-botao.ativo {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+}
+
+.kindle-filtro-botao.excluido {
+  background: rgba(209, 38, 79, 0.1);
+  border-color: rgba(209, 38, 79, 0.5);
+  opacity: 0.7;
+}
+
+/* Marca "Kindle" no card; destacada quando saiu capítulo depois do arquivo. */
+.badge-kindle {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+}
+
+.badge-kindle-desatualizado {
+  color: #d9822b;
+}
+
 /* Botão de embaralhar (Shuffle): mesmo btn-icone, "ativo" enquanto a lista
    está em modo de ordem aleatória. */
 .embaralhar-botao.ativo {

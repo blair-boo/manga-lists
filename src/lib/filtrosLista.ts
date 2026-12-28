@@ -88,6 +88,7 @@ export interface FiltrosSalvos {
   tagsSel: string[];
   filtroFavorito: EstadoFiltro;
   filtroNostalgic: EstadoFiltro;
+  filtroKindle: EstadoFiltro;
   filtroNovoCapitulo: EstadoFiltro;
   filtroNovel: EstadoFiltro;
   filtroUnsourced: EstadoFiltro;
@@ -114,6 +115,7 @@ export const FILTROS_PADRAO: FiltrosSalvos = {
   tagsSel: [],
   filtroFavorito: 'off',
   filtroNostalgic: 'off',
+  filtroKindle: 'off',
   filtroNovoCapitulo: 'off',
   filtroNovel: 'off',
   filtroUnsourced: 'off',
@@ -145,6 +147,7 @@ export function lerFiltrosSalvos(): FiltrosSalvos {
       tagsSel: Array.isArray(dados.tagsSel) ? dados.tagsSel : FILTROS_PADRAO.tagsSel,
       filtroFavorito: estadoFiltroValido(dados.filtroFavorito),
       filtroNostalgic: estadoFiltroValido(dados.filtroNostalgic),
+      filtroKindle: estadoFiltroValido(dados.filtroKindle),
       filtroNovoCapitulo: estadoFiltroValido(dados.filtroNovoCapitulo),
       filtroNovel: estadoFiltroValido(dados.filtroNovel),
       filtroUnsourced: estadoFiltroValido(dados.filtroUnsourced),
@@ -172,6 +175,7 @@ export function temFiltroAtivo(f: FiltrosSalvos): boolean {
     f.tagsSel.length > 0 ||
     f.filtroFavorito !== 'off' ||
     f.filtroNostalgic !== 'off' ||
+    f.filtroKindle !== 'off' ||
     f.filtroNovoCapitulo !== 'off' ||
     f.filtroNovel !== 'off' ||
     f.filtroUnsourced !== 'off' ||
@@ -250,6 +254,7 @@ export function obrasFiltradasOrdenadas(
       filtros.tagsSel.every((t) => (o.tags ?? []).includes(t)) &&
       passaFiltro(filtros.filtroFavorito, o.favorito) &&
       passaFiltro(filtros.filtroNostalgic, o.nostalgic) &&
+      passaFiltro(filtros.filtroKindle, !!o.kindle_em) &&
       passaFiltro(filtros.filtroNovoCapitulo, temNovoCapitulo(o)) &&
       passaFiltro(filtros.filtroNovel, familiaDeTipo(o.tipo) === 'novel') &&
       passaFiltro(filtros.filtroUnsourced, semFonte(o)) &&

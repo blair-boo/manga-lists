@@ -36,6 +36,12 @@ create table obras (
     pdf boolean not null default false, -- a obra tem PDF? independente por obra (não espelhado)
     favorito boolean not null default false, -- marcada como favorita, independente por obra (não espelhado)
     nostalgic boolean not null default false, -- mangá antigo e nostálgico, independente por obra (não espelhado)
+    -- Marca "Kindle": kindle_em preenchido = marcada (migration 0035, não espelhada)
+    kindle_em timestamptz,
+    kindle_site text, -- site de origem do arquivo
+    kindle_primeiro_capitulo numeric,
+    kindle_ultimo_capitulo numeric,
+    epub_path text, -- caminho no bucket privado reader
     criado_em timestamptz not null default now(),
     atualizado_em timestamptz not null default now()
 );

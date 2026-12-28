@@ -33,6 +33,7 @@ import {
 } from '../db/repo';
 import { useListasPorCategoria } from '../hooks/useListas';
 import { useDominiosForaDoAr, useSitesAtivos } from '../hooks/useSitesAtivos';
+import { apagarEpubs } from '../lib/epubStorage';
 import { fonteNoDominio } from '../lib/dominiosForaDoAr';
 import { useLongPress } from '../hooks/useLongPress';
 import { TagPicker } from '../components/TagPicker';
@@ -44,6 +45,7 @@ import { BuscaObras } from '../components/BuscaObras';
 import { LinkExterno } from '../components/LinkExterno';
 import { LinkFonte } from '../components/LinkFonte';
 import { FavoritoBotao } from '../components/FavoritoBotao';
+import { SecaoKindle } from '../components/SecaoKindle';
 import { NostalgicBotao } from '../components/NostalgicBotao';
 import { useToast } from '../components/Toast';
 import { useDialogos } from '../components/Dialogo';
@@ -574,7 +576,10 @@ export function DetalheObraPage() {
         perigoso: true,
       });
     }
+    const epubs = [obra?.epub_path, excluirVinculada ? obraVinculada?.epub_path : null].filter((p) => !!p) as string[];
     await deleteObra(id, { excluirVinculada });
+    // Sem a obra, nada mais aponta para o arquivo. Offline ele só fica sobrando.
+    if (epubs.length > 0) void apagarEpubs(epubs).catch((err) => console.warn('EPUB não apagado', err));
     navigate('/');
   }
 
@@ -984,6 +989,8 @@ export function DetalheObraPage() {
             </label>
           </div>
         </div>
+
+        <SecaoKindle key={obra.id} obra={obra} />
 
         <TagPicker
           label="Genres"

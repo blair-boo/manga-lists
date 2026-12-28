@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { StatusScraper } from './StatusScraper';
 import { LivreDaFonte, LivreDaObra } from './CapituloLivre';
-import { IconeLivro, IconeNovoCapitulo } from './Icones';
+import { IconeKindle, IconeLivro, IconeNovoCapitulo } from './Icones';
 import { FavoritoBotao } from './FavoritoBotao';
 import { NostalgicBotao } from './NostalgicBotao';
 import {
@@ -15,6 +15,7 @@ import {
   TituloEditavel,
 } from './ObraCardEdicao';
 import { updateObra } from '../db/repo';
+import { descreverKindle, kindleDesatualizado } from '../lib/kindle';
 import { percentualLido, temNovoCapitulo } from '../lib/obra';
 import { dominioDeUrl } from '../lib/scraperConfig';
 import type { Fonte, Obra } from '../types';
@@ -218,6 +219,16 @@ export function ObraCard({ obra, fontes, sitesAtivos, modoEdicao }: Props) {
               {obra.fim_de_temporada && <span className="badge badge-eos">End of Season</span>}
               {obra.tipo && <span className="badge">{obra.tipo}</span>}
               {obra.status_leitura && <span className="badge badge-status">{obra.status_leitura}</span>}
+              {obra.kindle_em && (
+                <span
+                  className={`badge-kindle${kindleDesatualizado(obra) ? ' badge-kindle-desatualizado' : ''}`}
+                  role="img"
+                  title={descreverKindle(obra)}
+                  aria-label={descreverKindle(obra)}
+                >
+                  <IconeKindle tamanho={16} />
+                </span>
+              )}
             </>
           )}
         </div>

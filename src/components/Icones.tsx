@@ -311,6 +311,19 @@ export function IconeNostalgic() {
   );
 }
 
+/** Leitor de livros: marca e filtro "Kindle". SVG inline, como o Nostalgic. */
+export function IconeKindle({ tamanho = 20 }: { tamanho?: number }) {
+  return (
+    <svg {...base} width={tamanho} height={tamanho}>
+      <rect x="5" y="2" width="14" height="20" rx="2" />
+      <path d="M8.5 6.5h7" />
+      <path d="M8.5 10h7" />
+      <path d="M8.5 13.5h4" />
+      <path d="M11 18.5h2" />
+    </svg>
+  );
+}
+
 const ARQUIVO_VOLTAR_TOPO = "w-color/star-up-f5ae0a.svg";
 const VOLTAR_TOPO_TAMANHO = 40;
 

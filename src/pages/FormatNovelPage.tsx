@@ -6,10 +6,12 @@ import { EscolhaTitulos } from '../components/EscolhaTitulos';
 import { useToast } from '../components/Toast';
 import { VinculoObraSelect } from '../components/VinculoObraSelect';
 import { db } from '../db/localDb';
-import type { NovaObra } from '../db/repo';
+import { updateObra, type NovaObra } from '../db/repo';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useListasPorCategoria } from '../hooks/useListas';
 import { useUrlDeArquivo } from '../hooks/useUrlDeArquivo';
+import { guardarEpub } from '../lib/epubStorage';
+import { faixaDeCapitulos } from '../lib/kindle';
 import { escolherDuplicata } from '../lib/duplicatas';
 import { mensagemDeErro } from '../lib/erros';
 import { baixarImagemViaProxy } from '../lib/imageProxy';
@@ -18,7 +20,7 @@ import { conferirCapitulos } from '../lib/novel/conferir';
 import { descreverProblema } from '../lib/novel/descreverProblema';
 import { escolhaInicial, titulosAssociados } from '../lib/novel/escolhaTitulos';
 import { gerarEpub } from '../lib/novel/gerarEpub';
-import { lerTxtNovel, type CapituloNovel, type NovelTxt } from '../lib/novel/lerTxt';
+import { lerTxtNovel, numeroDoTitulo, type CapituloNovel, type NovelTxt } from '../lib/novel/lerTxt';
 import { prepararCapa } from '../lib/novel/prepararCapa';
 import { encontrarSeparadores, SEPARADOR_PADRAO } from '../lib/novel/separadores';
 import { juntarTitulos } from '../lib/novelUpdatesImport';
@@ -194,7 +196,8 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
       separadores: trocar,
     });
     lembrarPublisher(publisher);
-    baixarBlob(epub, nomeArquivoEpub(titulo, publisher || null));
+    const nomeArquivo = nomeArquivoEpub(titulo, publisher || null);
+    baixarBlob(epub, nomeArquivo);
 
     if (obra && atualizarObra) {
       const campos: Partial<NovaObra> = { ...dados, status_publicacao: (status || null) as StatusPublicacao | null };
@@ -202,6 +205,19 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
       // Mudança de status à mão trava contra o scraper, como na tela da obra.
       if ('status_publicacao' in patch) patch.status_publicacao_manual = true;
       if (Object.keys(patch).length > 0) await salvarCamposObra(obra, patch);
+    }
+
+    if (obra) {
+      await updateObra(obra.id, {
+        kindle_em: new Date().toISOString(),
+        kindle_site: publisher || null,
+        ...faixaDeCapitulos(incluidos),
+      });
+      try {
+        await updateObra(obra.id, { epub_path: await guardarEpub(epub, obra.id, nomeArquivo, obra.epub_path ?? null) });
+      } catch (err) {
+        throw new Error(`The EPUB was downloaded, but a copy could not be stored in the work: ${mensagemDeErro(err)}`);
+      }
     }
     mostrarToast(`EPUB generated with ${contar(incluidos.length, 'chapter')} ✓`);
   });
@@ -259,7 +275,7 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
                 />
                 <TituloCapitulo
                   titulo={cap.titulo}
-                  aoMudar={(novo) => setCapitulos((lista) => lista.map((c, k) => (k === i ? { ...c, titulo: novo } : c)))}
+                  aoMudar={(novo) => setCapitulos((lista) => lista.map((c, k) => (k === i ? { ...c, titulo: novo, numero: numeroDoTitulo(novo) } : c)))}
                 />
               </li>
             ))}
@@ -360,6 +376,11 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
 
       <section className="format-secao">
         <h2>6. EPUB</h2>
+        <p className="format-subtitulo">
+          {obra
+            ? 'The file is downloaded, a private copy is stored in the work, and the work is marked as Kindle.'
+            : 'The file is only downloaded. Choose a work above to store a copy and mark it as Kindle.'}
+        </p>
         <div className="format-downloads">
           <button type="button" onClick={() => void gerar()} disabled={gerando}>
             {gerando ? 'Generating…' : 'Generate EPUB'}
