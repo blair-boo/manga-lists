@@ -250,7 +250,7 @@ function Formulario({ nu, obras, obra, adaptacao }: FormularioProps) {
             <span>Add to notes: "{linhaStatus}"</span>
           </label>
         )}
-        <Campo rotulo="Synopsis" valor={sinopse} valorNu={nu.sinopse ?? ''} aoUsar={setSinopse}>
+        <Campo rotulo="Synopsis" valor={sinopse} valorNu={nu.sinopse ?? ''} soBotao aoUsar={setSinopse}>
           <textarea rows={8} value={sinopse} onChange={(e) => setSinopse(e.target.value)} />
         </Campo>
       </section>
@@ -356,6 +356,7 @@ function Campo({
   valor,
   valorNu,
   outros = [],
+  soBotao = false,
   aoUsar,
   children,
 }: {
@@ -364,6 +365,8 @@ function Campo({
   valorNu: string;
   /** Grafias do mesmo campo em outra escrita, só como informação. */
   outros?: string[];
+  /** Só o botão de restaurar, sem repetir o valor do Novel Updates (textos longos). */
+  soBotao?: boolean;
   aoUsar: (valor: string) => void;
   children: ReactNode;
 }) {
@@ -375,9 +378,14 @@ function Campo({
       </label>
       {valorNu && valorNu !== valor.trim() && (
         <div className="importar-campo-nu">
-          <span>Novel Updates: {valorNu}</span>
-          <button type="button" aria-label={`Use the Novel Updates value for ${rotulo}`} onClick={() => aoUsar(valorNu)}>
-            Use
+          {!soBotao && <span>Novel Updates: {valorNu}</span>}
+          <button
+            type="button"
+            title={soBotao ? 'Bring back the text from Novel Updates' : undefined}
+            aria-label={soBotao ? `Restore original ${rotulo.toLowerCase()}` : `Use the Novel Updates value for ${rotulo}`}
+            onClick={() => aoUsar(valorNu)}
+          >
+            {soBotao ? 'Restore original' : 'Use'}
           </button>
         </div>
       )}
