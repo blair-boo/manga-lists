@@ -11,7 +11,6 @@ import { TestesPage } from './pages/TestesPage';
 import { GenerosTagsPage } from './pages/GenerosTagsPage';
 import { SourcesPage } from './pages/SourcesPage';
 import { ImagesPage } from './pages/ImagesPage';
-import { FormatPage } from './pages/FormatPage';
 import { FormatNovelPage } from './pages/FormatNovelPage';
 import { BackupPage } from './pages/BackupPage';
 import { ReaderPage } from './pages/ReaderPage';
@@ -37,9 +36,10 @@ export const router = createBrowserRouter(
             { path: 'generos-tags', element: <GenerosTagsPage /> },
             { path: 'sources', element: <SourcesPage /> },
             { path: 'images', element: <ImagesPage /> },
-            { path: 'format', element: <FormatPage /> },
             { path: 'novels', element: <FormatNovelPage /> },
             { path: 'backup', element: <BackupPage /> },
+            // O Format antigo deu lugar ao Novels: link antigo continua funcionando.
+            { path: 'format', element: <Navigate to="/settings/novels" replace /> },
           ],
         },
         // A aba Tests virou sub-aba de Settings — link antigo continua funcionando.
