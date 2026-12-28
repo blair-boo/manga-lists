@@ -6,6 +6,16 @@ describe('mensagemDeErro', () => {
     expect(mensagemDeErro(new Error('deu ruim'))).toBe('deu ruim');
   });
 
+  it('troca a falha de carregar um pedaço do app por uma orientação', () => {
+    for (const original of [
+      'Importing a module script failed.',
+      'Failed to fetch dynamically imported module: https://x/assets/a.js',
+      'error loading dynamically imported module: https://x/assets/a.js',
+    ]) {
+      expect(mensagemDeErro(new Error(original))).toContain('reload the page');
+    }
+  });
+
   it('retorna strings como estão', () => {
     expect(mensagemDeErro('falha simples')).toBe('falha simples');
   });

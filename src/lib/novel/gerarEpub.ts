@@ -1,3 +1,6 @@
+// Import estático de propósito: um chunk separado muda de nome a cada deploy, e
+// uma tela aberta antes dele falharia ao gerar, com tudo já preenchido.
+import JSZip from 'jszip';
 import type { CapituloNovel } from './lerTxt';
 import { SEPARADOR_PADRAO } from './separadores';
 
@@ -108,7 +111,6 @@ function paginaDeCapitulo(cap: LivroNovel['capitulos'][number], separadores: Rea
 }
 
 export async function gerarEpub(livro: LivroNovel): Promise<Blob> {
-  const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
   const idioma = livro.idioma ?? 'en';
   const uuid = `urn:uuid:${crypto.randomUUID()}`;
