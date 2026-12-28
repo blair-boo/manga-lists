@@ -37,11 +37,12 @@ h1 { line-height: 1.25; }
 .rosto p { text-align: center; }
 .dados h1 { font-size: 1.3em; text-align: center; margin: 1em 0 2.5em; }
 .dados p { font-size: 0.8em; line-height: 1.3; margin: 0 0 0.35em; }
-.dados h2 { font-size: 0.9em; line-height: 1.3; margin: 0 0 0.3em; }
+.dados h2 { font-size: 0.8em; line-height: 1.3; margin: 0 0 0.3em; }
 .sinopse { margin-top: 1em; }
+.dados .sinopse p { font-size: 0.7em; }
 .sumario h1 { font-size: 1.4em; text-align: center; margin: 1em 0; }
 .sumario ol { list-style-type: none; margin: 0; padding: 0; }
-.sumario li { font-size: 0.8em; line-height: 1.3; margin: 0 0 0.35em; }
+.sumario li { font-size: 0.8em; line-height: 1.3; text-align: center; margin: 0 0 0.35em; }
 .capitulo h1 { font-size: 1.8em; font-weight: normal; text-align: left; margin: 1em 0 1em; }
 .separador { text-align: center; margin: 1.5em 0; }
 `;
