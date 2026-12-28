@@ -10,7 +10,7 @@ import { updateObra, type NovaObra } from '../db/repo';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useListasPorCategoria } from '../hooks/useListas';
 import { useUrlDeArquivo } from '../hooks/useUrlDeArquivo';
-import { guardarEpub } from '../lib/epubStorage';
+import { acharEpub, descreverEpub, epubsDaObra, faixaNoKindle, guardarEpubNaObra } from '../lib/epubsObra';
 import { faixaDeCapitulos } from '../lib/kindle';
 import { escolherDuplicata } from '../lib/duplicatas';
 import { mensagemDeErro } from '../lib/erros';
@@ -38,7 +38,7 @@ interface Arquivo {
 /** Settings > Novels: TXT de uma novel + dados da obra = EPUB no modelo aprovado. */
 export function FormatNovelPage() {
   const obras = useLiveQuery(() => db.obras.toArray(), []);
-  const [parametros] = useSearchParams();
+  const [parametros, setParametros] = useSearchParams();
   const [arquivo, setArquivo] = useState<Arquivo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [obraId, setObraId] = useState(parametros.get('obra') ?? '');
@@ -62,6 +62,15 @@ export function FormatNovelPage() {
       setArquivo(null);
       setErro(mensagemDeErro(err));
     }
+  }
+
+  function recomecar() {
+    setArquivo(null);
+    setObraId('');
+    setErro(null);
+    // Sem isso, recarregar a página traria a obra anterior de volta.
+    setParametros({}, { replace: true });
+    window.scrollTo(0, 0);
   }
 
   return (
@@ -96,7 +105,7 @@ export function FormatNovelPage() {
         )}
       </section>
 
-      {arquivo && obras && <Livro key={`${arquivo.nome}|${obraId}`} novel={arquivo.novel} obra={obra} />}
+      {arquivo && obras && <Livro key={`${arquivo.nome}|${obraId}`} novel={arquivo.novel} obra={obra} aoRecomecar={recomecar} />}
     </div>
   );
 }
@@ -104,7 +113,7 @@ export function FormatNovelPage() {
 const OUTRO = '__outro__';
 
 /** Conferência, dados do livro e geração. Recomeça quando o arquivo ou a obra muda. */
-function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
+function Livro({ novel, obra, aoRecomecar }: { novel: NovelTxt; obra: Obra | null; aoRecomecar: () => void }) {
   const { confirmar } = useDialogos();
   const { mostrarToast } = useToast();
   const opcoesStatus = useListasPorCategoria('status_publicacao');
@@ -129,8 +138,10 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
   const titulo = escolha.principal || tituloDigitado.trim();
   const [autor, setAutor] = useState(obra?.autor ?? '');
   const [artistas, setArtistas] = useState(obra?.artistas ?? '');
-  const [serie, setSerie] = useState('');
-  const [numeroSerie, setNumeroSerie] = useState('');
+  const guardados = obra ? epubsDaObra(obra) : [];
+  const [serie, setSerie] = useState(obra?.serie ?? '');
+  const [numeroSerie, setNumeroSerie] = useState(String(guardados[0]?.volume ?? ''));
+  const volume = numeroSerie.trim() ? Number(numeroSerie) : null;
   const [ano, setAno] = useState(String(obra?.ano ?? ''));
   const [status, setStatus] = useState<string>(obra?.status_publicacao ?? '');
   const [sinopse, setSinopse] = useState(obra?.sinopse ?? '');
@@ -139,6 +150,8 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
   const [publisherOutro, setPublisherOutro] = useState('');
   const publisher = publisherLista === OUTRO ? publisherOutro.trim() : publisherLista;
   const [atualizarObra, setAtualizarObra] = useState(false);
+  const substituido = acharEpub(guardados, { publisher: publisher || null, volume });
+  const [gerado, setGerado] = useState<string | null>(null);
 
   // --- Capa ------------------------------------------------------------------------------
   const [capaArquivo, setCapaArquivo] = useState<File | null>(null);
@@ -157,6 +170,7 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
   }
 
   const { executar: gerar, executando: gerando, erro } = useAsyncAction(async () => {
+    setGerado(null);
     if (!titulo) throw new Error('Type the title of the book.');
     if (incluidos.length === 0) throw new Error('Select at least one chapter.');
     if (pendentes.length > 0) {
@@ -192,7 +206,7 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
       titulo,
       titulosAssociados: titulosAssociados(titulos, escolha),
       serie: serie.trim() || null,
-      numeroSerie: numeroSerie.trim() ? Number(numeroSerie) : null,
+      numeroSerie: volume,
       status: status || null,
       publisher: publisher || null,
       capa,
@@ -200,8 +214,9 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
       separadores: trocar,
     });
     lembrarPublisher(publisher);
-    const nomeArquivo = nomeArquivoEpub(titulo, publisher || null);
+    const nomeArquivo = nomeArquivoEpub(titulo, publisher || null, volume);
     baixarBlob(epub, nomeArquivo);
+    setGerado(nomeArquivo);
 
     if (obra && atualizarObra) {
       const campos: Partial<NovaObra> = { ...dados, status_publicacao: (status || null) as StatusPublicacao | null };
@@ -212,13 +227,16 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
     }
 
     if (obra) {
+      const { kindle_primeiro_capitulo: primeiro, kindle_ultimo_capitulo: ultimo } = faixaDeCapitulos(incluidos);
+      const copia = { publisher: publisher || null, volume, primeiro, ultimo };
       await updateObra(obra.id, {
+        serie: serie.trim() || null,
         kindle_em: new Date().toISOString(),
-        kindle_site: publisher || null,
-        ...faixaDeCapitulos(incluidos),
+        kindle_site: copia.publisher,
+        ...faixaNoKindle(guardados, copia),
       });
       try {
-        await updateObra(obra.id, { epub_path: await guardarEpub(epub, obra.id, nomeArquivo, obra.epub_path ?? null) });
+        await guardarEpubNaObra(obra.id, epub, nomeArquivo, copia);
       } catch (err) {
         throw new Error(`The EPUB was downloaded, but a copy could not be stored in the work: ${mensagemDeErro(err)}`);
       }
@@ -393,12 +411,32 @@ function Livro({ novel, obra }: { novel: NovelTxt; obra: Obra | null }) {
             ? 'The file is downloaded, a private copy is stored in the work, and the work is marked as Kindle.'
             : 'The file is only downloaded. Choose a work above to store a copy and mark it as Kindle.'}
         </p>
+        {obra && !gerado && (
+          <p className="format-subtitulo">
+            {substituido
+              ? `This replaces the stored copy: ${descreverEpub(substituido)}.`
+              : guardados.length > 0
+                ? 'The copies already stored have another publisher or number, so they are kept.'
+                : 'Series, if filled, is saved in the work too.'}
+          </p>
+        )}
         <div className="format-downloads">
           <button type="button" onClick={() => void gerar()} disabled={gerando}>
             {gerando ? 'Generating…' : 'Generate EPUB'}
           </button>
         </div>
         {erro && <p className="format-erro">{erro}</p>}
+        {gerado && !gerando && (
+          <div className="format-pronto" role="status">
+            <p>{gerado} was downloaded. What next?</p>
+            <div className="format-downloads">
+              <button type="button" onClick={aoRecomecar}>
+                Format another novel
+              </button>
+              {obra && <Link to={`/obra/${obra.id}`}>Go to the work page</Link>}
+            </div>
+          </div>
+        )}
       </section>
     </>
   );

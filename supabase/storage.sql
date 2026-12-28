@@ -68,7 +68,7 @@ create policy "imagens_importadas_delete_autenticada" on storage.objects
 -- Layout dos paths:
 --   reader/<obra_id>/capa.jpg
 --   reader/<obra_id>/md/<ordem>.md
---   reader/<obra_id>/out/<slug>.epub
+--   reader/<obra_id>/out/<epub_id>/<slug>.epub (um por publisher e volume)
 
 insert into storage.buckets (id, name, public)
 values ('reader', 'reader', false)

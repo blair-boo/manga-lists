@@ -34,6 +34,7 @@ import {
 import { useListasPorCategoria } from '../hooks/useListas';
 import { useDominiosForaDoAr, useSitesAtivos } from '../hooks/useSitesAtivos';
 import { apagarEpubs } from '../lib/epubStorage';
+import { epubsDaObra } from '../lib/epubsObra';
 import { fonteNoDominio } from '../lib/dominiosForaDoAr';
 import { useLongPress } from '../hooks/useLongPress';
 import { TagPicker } from '../components/TagPicker';
@@ -235,6 +236,7 @@ type Draft = Pick<
   | 'artistas'
   | 'ano'
   | 'sinopse'
+  | 'serie'
   | 'capa_url'
   | 'tipo'
   | 'status_leitura'
@@ -262,6 +264,7 @@ function toDraft(obra: Obra): Draft {
     artistas: obra.artistas,
     ano: obra.ano ?? null,
     sinopse: obra.sinopse ?? null,
+    serie: obra.serie ?? null,
     capa_url: obra.capa_url,
     tipo: obra.tipo,
     status_leitura: obra.status_leitura,
@@ -576,7 +579,7 @@ export function DetalheObraPage() {
         perigoso: true,
       });
     }
-    const epubs = [obra?.epub_path, excluirVinculada ? obraVinculada?.epub_path : null].filter((p) => !!p) as string[];
+    const epubs = [obra, excluirVinculada ? obraVinculada : null].flatMap((o) => (o ? epubsDaObra(o).map((e) => e.path) : []));
     await deleteObra(id, { excluirVinculada });
     // Sem a obra, nada mais aponta para o arquivo. Offline ele só fica sobrando.
     if (epubs.length > 0) void apagarEpubs(epubs).catch((err) => console.warn('EPUB não apagado', err));
@@ -1027,6 +1030,17 @@ export function DetalheObraPage() {
               onChange={(e) => setCampo('artistas', e.target.value || null)}
             />
           </label>
+          {(familiaDeTipo(draft.tipo) !== 'manga' || draft.serie) && (
+            <label>
+              Series
+              <input
+                type="text"
+                className="campo-autoria"
+                value={draft.serie ?? ''}
+                onChange={(e) => setCampo('serie', e.target.value || null)}
+              />
+            </label>
+          )}
           <label className="campo-ano">
             Year
             <input

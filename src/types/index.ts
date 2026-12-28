@@ -30,6 +30,8 @@ export interface Obra {
    */
   ano?: number | null;
   sinopse?: string | null;
+  /** Série da novel, usada no EPUB (migration 0036). O volume fica em cada EPUB. */
+  serie?: string | null;
   capa_url: string | null;
   capitulo_atual: number | null;
   status_leitura: StatusLeitura | null;
@@ -75,10 +77,24 @@ export interface Obra {
   kindle_site?: string | null;
   kindle_primeiro_capitulo?: number | null;
   kindle_ultimo_capitulo?: number | null;
-  /** EPUB guardado no bucket privado `reader`. */
+  /** EPUBs guardados no bucket privado `reader` (migration 0036). Ler por epubsDaObra (lib/epubsObra.ts). */
+  epubs?: EpubGuardado[] | null;
+  /** Cópia única de antes da migration 0036. */
   epub_path?: string | null;
   criado_em: string;
   atualizado_em: string;
+}
+
+/** Um EPUB guardado na obra: existe um por combinação de publisher e volume. */
+export interface EpubGuardado {
+  id: string;
+  path: string;
+  publisher: string | null;
+  volume: number | null;
+  primeiro: number | null;
+  ultimo: number | null;
+  gerado_em: string | null;
+  tamanho: number | null;
 }
 
 /** Match de Novel Updates aguardando aprovação manual (Handout 3, Bloco E5). */
