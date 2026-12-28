@@ -26,6 +26,7 @@ const CAMPOS_TEXTO = [
   'status_leitura',
   'status_publicacao',
   'observacoes',
+  'sinopse',
   'classificacao',
   'novelupdates_url',
   'anilist_url',
@@ -34,7 +35,7 @@ const CAMPOS_TEXTO = [
   'mangadex_url',
   'mangabaka_url',
 ] as const;
-const CAMPOS_NUMERO = ['capitulo_atual', 'score', 'ultimo_capitulo_lancado'] as const;
+const CAMPOS_NUMERO = ['capitulo_atual', 'score', 'ultimo_capitulo_lancado', 'ano'] as const;
 const CAMPOS_ARRAY = ['generos', 'tags', 'titulos_alternativos'] as const;
 const CAMPOS_BOOL = ['fim_de_temporada', 'ultimo_capitulo_via_scraper', 'pdf', 'nostalgic'] as const;
 

@@ -168,6 +168,9 @@ export function CadastrarPage() {
       <Link to="/importar" className="link-importar-comix">
         Import from comix.to
       </Link>
+      <Link to="/importar-novel" className="link-importar-comix">
+        Import from Novel Updates
+      </Link>
 
       <form className="cadastro-obra-form" onSubmit={handleSubmit}>
         <label>

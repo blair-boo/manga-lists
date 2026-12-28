@@ -10,6 +10,8 @@ create table obras (
     titulos_alternativos text[],
     autor text,
     artistas text, -- texto livre, nomes separados por vírgula (migration 0017)
+    ano integer, -- ano de lançamento; não espelhado entre vinculadas (migration 0034)
+    sinopse text, -- não espelhada entre vinculadas (migration 0034)
     capa_url text,
     capitulo_atual numeric,
     status_leitura text, -- 'To read' | 'Reading' | 'Finished' | 'Paused' | 'Dropped' | 'Re-read'

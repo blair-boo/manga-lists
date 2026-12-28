@@ -10,6 +10,7 @@ import { adicionarValorLista } from '../lib/listas';
 import { uploadCapa } from '../lib/uploadCapa';
 import { deletarCapaAntigaSeDiferente } from '../lib/capaStorage';
 import { normalizarTitulo } from '../lib/duplicatas';
+import { classificarValoresLista } from '../lib/valoresLista';
 import { buscarObraComix } from '../lib/comixFetch';
 import { decodificarPayload, ehTituloLatino, type ComixObra } from '../lib/comix';
 import { mensagemDeErro, mensagemErroComix } from '../lib/erros';
@@ -38,23 +39,6 @@ function encontrarObraPorTitulo(obras: Obra[], comixObra: ComixObra): { obra: Ob
     if (titulosObra.some((t) => candidatos.has(t))) return { obra };
   }
   return null;
-}
-
-/** Separa valores do comix em "já conhecidos" (casam com um valor existente em
- * `listas`, devolvendo a grafia canônica) e "novos" (sem correspondência). */
-function classificarValoresLista(valoresComix: string[], conhecidos: string[]): { conhecidos: string[]; novos: string[] } {
-  const porNormalizado = new Map(conhecidos.map((c) => [normalizarTitulo(c), c]));
-  const resultado = { conhecidos: [] as string[], novos: [] as string[] };
-  const vistos = new Set<string>();
-  for (const valor of valoresComix) {
-    const norm = normalizarTitulo(valor);
-    if (!norm || vistos.has(norm)) continue;
-    vistos.add(norm);
-    const match = porNormalizado.get(norm);
-    if (match) resultado.conhecidos.push(match);
-    else resultado.novos.push(valor);
-  }
-  return resultado;
 }
 
 interface AceitarLinks {

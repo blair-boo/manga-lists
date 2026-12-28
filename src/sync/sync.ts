@@ -49,6 +49,8 @@ const COLUNAS_OBRAS = new Set<keyof Obra>([
   'titulos_alternativos',
   'autor',
   'artistas',
+  'ano',
+  'sinopse',
   'capa_url',
   'capitulo_atual',
   'status_leitura',

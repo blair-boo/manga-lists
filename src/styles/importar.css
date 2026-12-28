@@ -212,3 +212,88 @@
     width: 84px;
   }
 }
+
+/* Importação do Novel Updates (/importar-novel). */
+.importar-favorito ol {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.importar-favorito-acoes,
+.importar-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.importar-favorito-link {
+  padding: 8px 14px;
+  border: 1px dashed var(--text-h);
+  border-radius: 6px;
+  color: var(--text-h);
+  text-decoration: none;
+  cursor: grab;
+}
+
+.importar-titulos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.importar-titulos li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.importar-titulos input[type='radio'] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.importar-titulo-texto {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.importar-campo,
+.importar-campo label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.importar-campo-nu {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.importar-campo-nu span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  max-height: 6em;
+  overflow-y: auto;
+}
+
+.importar-botao-capa {
+  align-self: flex-start;
+}
+
+.importar-novos summary {
+  cursor: pointer;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
