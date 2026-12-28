@@ -40,12 +40,6 @@ export function faixaDeCapitulos(capitulos: Pick<CapituloNovel, 'numero'>[]): Pi
   return { primeiro: Math.min(...numeros), ultimo: Math.max(...numeros) };
 }
 
-/** Saiu capítulo depois do último que há nos EPUBs guardados. Sem um dos números, não dá pra saber. */
-export function epubDesatualizado(obra: CamposEpub & Pick<Obra, 'ultimo_capitulo_lancado'>): boolean {
-  const ultimos = epubsDaObra(obra).flatMap((e) => (e.ultimo === null ? [] : [e.ultimo]));
-  return ultimos.length > 0 && obra.ultimo_capitulo_lancado != null && obra.ultimo_capitulo_lancado > Math.max(...ultimos);
-}
-
 const normalizar = (publisher: string | null) => (publisher ?? '').trim().toLowerCase();
 
 export function acharEpub(lista: EpubGuardado[], { publisher, volume }: CombinacaoEpub): EpubGuardado | null {

@@ -11,7 +11,7 @@ vi.mock('./epubStorage', () => ({
 }));
 
 const { apagarEpubs, enviarEpub } = await import('./epubStorage');
-const { apagarEpubDaObra, descreverEpub, epubDesatualizado, epubsDaObra, faixaDeCapitulos, guardarEpubNaObra } = await import('./epubsObra');
+const { apagarEpubDaObra, descreverEpub, epubsDaObra, faixaDeCapitulos, guardarEpubNaObra } = await import('./epubsObra');
 const { createObra, updateObra } = await import('../db/repo');
 const { db } = await import('../db/localDb');
 type NovaObra = Parameters<typeof createObra>[0];
@@ -125,13 +125,5 @@ describe('descrição e capítulos', () => {
   it('tira a faixa dos números dos títulos', () => {
     expect(faixaDeCapitulos([{ numero: null }, { numero: 2 }, { numero: 10.5 }])).toEqual({ primeiro: 2, ultimo: 10.5 });
     expect(faixaDeCapitulos([{ numero: null }])).toEqual({ primeiro: null, ultimo: null });
-  });
-
-  it('avisa de capítulos novos pelo EPUB que vai mais longe, sem depender do Kindle', () => {
-    const obra = { kindle_em: null, epubs: [epub, { ...epub, volume: 3, ultimo: 20 }] };
-    expect(epubDesatualizado({ ...obra, ultimo_capitulo_lancado: 21 })).toBe(true);
-    expect(epubDesatualizado({ ...obra, ultimo_capitulo_lancado: 20 })).toBe(false);
-    expect(epubDesatualizado({ ...obra, ultimo_capitulo_lancado: null })).toBe(false);
-    expect(epubDesatualizado({ epubs: null, ultimo_capitulo_lancado: 21 })).toBe(false);
   });
 });

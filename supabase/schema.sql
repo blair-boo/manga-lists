@@ -33,7 +33,6 @@ create table obras (
     mangabaka_url text,
     classificacao text check (classificacao in ('R-15', 'R-18')), -- classificação indicativa (migration 0010)
     status_publicacao_manual boolean not null default false, -- status de publicação definido à mão (migration 0016)
-    pdf boolean not null default false, -- a obra tem PDF? independente por obra (não espelhado)
     favorito boolean not null default false, -- marcada como favorita, independente por obra (não espelhado)
     nostalgic boolean not null default false, -- mangá antigo e nostálgico, independente por obra (não espelhado)
     -- Marca "Kindle": kindle_em preenchido = marcada (migration 0035, não espelhada)

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { criarLinkEpub } from '../lib/epubStorage';
-import { apagarEpubDaObra, descreverEpub, epubDesatualizado, epubsDaObra } from '../lib/epubsObra';
+import { apagarEpubDaObra, descreverEpub, epubsDaObra } from '../lib/epubsObra';
 import { familiaDeTipo } from '../lib/obra';
 import type { EpubGuardado, Obra } from '../types';
 import { useDialogos } from './Dialogo';
@@ -49,9 +49,6 @@ export function SecaoEpub({ obra }: { obra: Obra }) {
           <IconeMais />
         </Link>
       </div>
-      {epubDesatualizado(obra) && (
-        <p className="secao-epub-aviso">New chapters are out: up to {obra.ultimo_capitulo_lancado}.</p>
-      )}
       {epubs.length > 0 && (
         <ul className="secao-epub-epubs" aria-label="Stored EPUBs">
           {epubs.map((epub) => (
