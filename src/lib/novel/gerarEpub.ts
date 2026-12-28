@@ -36,9 +36,9 @@ h1 { line-height: 1.25; }
 .rosto h1 { font-size: 2em; margin: 0 0 0.6em; }
 .rosto p { text-align: center; }
 .dados h1 { font-size: 1.3em; text-align: center; margin: 1em 0 2.5em; }
-.sinopse { font-size: 0.8em; line-height: 1.3; margin-top: 1.2em; }
-.sinopse h2 { font-size: 1.1em; margin: 0 0 0.3em; }
-.sinopse p { margin: 0 0 0.35em; }
+.dados p { font-size: 0.8em; line-height: 1.3; margin: 0 0 0.35em; }
+.dados h2 { font-size: 0.9em; line-height: 1.3; margin: 0 0 0.3em; }
+.sinopse { margin-top: 1em; }
 .sumario h1 { font-size: 1.4em; text-align: center; margin: 1em 0; }
 .sumario ol { list-style-type: none; margin: 0; padding: 0; }
 .sumario li { margin: 0 0 0.8em; }
