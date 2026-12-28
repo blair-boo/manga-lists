@@ -117,11 +117,15 @@ describe('buildUpdatePayload', () => {
   });
 
   it('booleanos: presente vira true/false, vazio vira false', () => {
-    expect(buildUpdatePayload({ pdf: 'true', fim_de_temporada: 'false' })).toEqual({
-      pdf: true,
+    expect(buildUpdatePayload({ nostalgic: 'true', fim_de_temporada: 'false' })).toEqual({
+      nostalgic: true,
       fim_de_temporada: false,
     });
-    expect(buildUpdatePayload({ pdf: '' })).toEqual({ pdf: false });
+    expect(buildUpdatePayload({ nostalgic: '' })).toEqual({ nostalgic: false });
+  });
+
+  it('ignora a coluna pdf de planilhas exportadas antes de ela sair do app', () => {
+    expect(buildUpdatePayload({ pdf: 'true' })).toEqual({});
   });
 
   it('número inválido é ignorado (não limpa)', () => {
@@ -227,7 +231,6 @@ describe('obrasParaCsv', () => {
     mangaupdates_url: null,
     mangadex_url: null,
     mangabaka_url: null,
-    pdf: true,
     favorito: false,
     nostalgic: false,
     criado_em: '2026-01-01T00:00:00Z',
@@ -251,7 +254,6 @@ describe('obrasParaCsv', () => {
     expect(payload.titulos_alternativos).toEqual(['Na Honjaman Level Up']);
     expect(payload.classificacao).toBe('R-18');
     expect(payload.novelupdates_url).toBe('https://www.novelupdates.com/series/solo-leveling/');
-    expect(payload.pdf).toBe(true);
     expect(payload.ultimo_capitulo_via_scraper).toBe(true);
     expect(payload.ultimo_capitulo_lancado).toBe(179);
     // tags null no banco → coluna presente e vazia no CSV → volta como null (limpa)

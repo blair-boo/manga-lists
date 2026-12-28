@@ -41,7 +41,7 @@ export function CadastrarPage() {
   const [fimDeTemporada, setFimDeTemporada] = useState(false);
   const [score, setScore] = useState('');
   const [classificacao, setClassificacao] = useState<Classificacao | null>(null);
-  const [pdf, setPdf] = useState(false);
+  const [kindle, setKindle] = useState(false);
 
   function handleStatusPublicacao(v: string) {
     setStatusPublicacao(v);
@@ -71,7 +71,7 @@ export function CadastrarPage() {
     setFimDeTemporada(false);
     setScore('');
     setClassificacao(null);
-    setPdf(false);
+    setKindle(false);
     setGeneros([]);
     setTags([]);
     setObservacoes('');
@@ -144,7 +144,7 @@ export function CadastrarPage() {
       mangaupdates_url: null,
       mangadex_url: null,
       mangabaka_url: null,
-      pdf,
+      kindle_em: kindle ? new Date().toISOString() : null,
       favorito: false,
       nostalgic: false,
     };
@@ -271,10 +271,10 @@ export function CadastrarPage() {
           )}
 
           {completo && (
-            <div className="pdf-campo">
-              <span className="pdf-label">PDF</span>
+            <div className="kindle-campo">
+              <span className="kindle-label">Kindle</span>
               <label className="check-inline">
-                <input type="checkbox" checked={pdf} onChange={(e) => setPdf(e.target.checked)} />
+                <input type="checkbox" checked={kindle} onChange={(e) => setKindle(e.target.checked)} />
                 Yes
               </label>
             </div>

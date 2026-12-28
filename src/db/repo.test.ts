@@ -49,7 +49,6 @@ function novaObra(over: Partial<NovaObra> = {}): NovaObra {
     mangaupdates_url: null,
     mangadex_url: null,
     mangabaka_url: null,
-    pdf: false,
     favorito: false,
     nostalgic: false,
     ...over,

@@ -10,8 +10,7 @@ import { updateObra, type NovaObra } from '../db/repo';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useListasPorCategoria } from '../hooks/useListas';
 import { useUrlDeArquivo } from '../hooks/useUrlDeArquivo';
-import { acharEpub, descreverEpub, epubsDaObra, faixaNoKindle, guardarEpubNaObra } from '../lib/epubsObra';
-import { faixaDeCapitulos } from '../lib/kindle';
+import { acharEpub, descreverEpub, epubsDaObra, faixaDeCapitulos, guardarEpubNaObra } from '../lib/epubsObra';
 import { escolherDuplicata } from '../lib/duplicatas';
 import { mensagemDeErro } from '../lib/erros';
 import { baixarImagemViaProxy } from '../lib/imageProxy';
@@ -195,6 +194,17 @@ function Livro({ novel, obra, aoRecomecar }: { novel: NovelTxt; obra: Obra | nul
       capa = null;
     }
 
+    // Obra já marcada continua marcada, então só pergunta quando falta a marca.
+    const marcarKindle =
+      !!obra &&
+      !obra.kindle_em &&
+      (await confirmar({
+        titulo: 'Mark as Kindle?',
+        mensagem: `Mark "${obra.titulo}" as being on your Kindle? The EPUB is generated either way.`,
+        confirmarRotulo: 'Yes',
+        cancelarRotulo: 'No',
+      }));
+
     const dados = {
       autor: autor.trim() || null,
       artistas: artistas.trim() || null,
@@ -227,13 +237,10 @@ function Livro({ novel, obra, aoRecomecar }: { novel: NovelTxt; obra: Obra | nul
     }
 
     if (obra) {
-      const { kindle_primeiro_capitulo: primeiro, kindle_ultimo_capitulo: ultimo } = faixaDeCapitulos(incluidos);
-      const copia = { publisher: publisher || null, volume, primeiro, ultimo };
+      const copia = { publisher: publisher || null, volume, ...faixaDeCapitulos(incluidos) };
       await updateObra(obra.id, {
         serie: serie.trim() || null,
-        kindle_em: new Date().toISOString(),
-        kindle_site: copia.publisher,
-        ...faixaNoKindle(guardados, copia),
+        ...(marcarKindle && { kindle_em: new Date().toISOString() }),
       });
       try {
         await guardarEpubNaObra(obra.id, epub, nomeArquivo, copia);
@@ -408,8 +415,8 @@ function Livro({ novel, obra, aoRecomecar }: { novel: NovelTxt; obra: Obra | nul
         <h2>6. EPUB</h2>
         <p className="format-subtitulo">
           {obra
-            ? 'The file is downloaded, a private copy is stored in the work, and the work is marked as Kindle.'
-            : 'The file is only downloaded. Choose a work above to store a copy and mark it as Kindle.'}
+            ? 'The file is downloaded and a private copy is stored in the work.'
+            : 'The file is only downloaded. Choose a work above to store a copy.'}
         </p>
         {obra && !gerado && (
           <p className="format-subtitulo">

@@ -37,7 +37,6 @@ function obraFake(parcial: Partial<Obra>): Obra {
     mangaupdates_url: null,
     mangadex_url: null,
     mangabaka_url: null,
-    pdf: false,
     favorito: false,
     nostalgic: false,
     criado_em: '2026-01-01T00:00:00Z',

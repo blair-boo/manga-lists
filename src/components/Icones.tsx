@@ -324,6 +324,16 @@ export function IconeKindle({ tamanho = 20 }: { tamanho?: number }) {
   );
 }
 
+/** Livro fechado com marcador: obra com EPUB guardado e o filtro. SVG inline, como o Kindle. */
+export function IconeEpub({ tamanho = 20 }: { tamanho?: number }) {
+  return (
+    <svg {...base} width={tamanho} height={tamanho}>
+      <path d="M4 19.5V5a2.5 2.5 0 0 1 2.5-2.5H20V22H6.5a2.5 2.5 0 0 1 0-5H20" />
+      <path d="M11 2.5v7l2.5-2 2.5 2v-7" />
+    </svg>
+  );
+}
+
 const ARQUIVO_VOLTAR_TOPO = "w-color/star-up-f5ae0a.svg";
 const VOLTAR_TOPO_TAMANHO = 40;
 

@@ -73,7 +73,6 @@ const COLUNAS_OBRAS = new Set<keyof Obra>([
   'mangaupdates_url',
   'mangadex_url',
   'mangabaka_url',
-  'pdf',
   'favorito',
   'nostalgic',
   'kindle_em',

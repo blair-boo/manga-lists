@@ -3,7 +3,7 @@ import type { Obra } from '../types';
 /**
  * Campos espelhados entre obras vinculadas (manga<->novel da mesma história).
  * novelupdates_url entra aqui (Handout 3, E6): o link do NU refere-se à história,
- * que é a mesma para as duas contrapartes. pdf NÃO entra, é independente por obra.
+ * que é a mesma para as duas contrapartes. kindle_em NÃO entra, é independente por obra.
  * autor também entra, mas só preenche o lado vazio (ver CAMPOS_SO_PREENCHE_VAZIO).
  */
 export const CAMPOS_ESPELHADOS = [

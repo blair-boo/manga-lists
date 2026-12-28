@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { StatusScraper } from './StatusScraper';
 import { LivreDaFonte, LivreDaObra } from './CapituloLivre';
-import { IconeKindle, IconeLivro, IconeNovoCapitulo } from './Icones';
+import { IconeEpub, IconeKindle, IconeLivro, IconeNovoCapitulo } from './Icones';
 import { FavoritoBotao } from './FavoritoBotao';
 import { NostalgicBotao } from './NostalgicBotao';
 import {
@@ -15,7 +15,7 @@ import {
   TituloEditavel,
 } from './ObraCardEdicao';
 import { updateObra } from '../db/repo';
-import { descreverKindle, kindleDesatualizado } from '../lib/kindle';
+import { descreverEpub, epubDesatualizado, epubsDaObra } from '../lib/epubsObra';
 import { percentualLido, temNovoCapitulo } from '../lib/obra';
 import { dominioDeUrl } from '../lib/scraperConfig';
 import type { Fonte, Obra } from '../types';
@@ -220,15 +220,11 @@ export function ObraCard({ obra, fontes, sitesAtivos, modoEdicao }: Props) {
               {obra.tipo && <span className="badge">{obra.tipo}</span>}
               {obra.status_leitura && <span className="badge badge-status">{obra.status_leitura}</span>}
               {obra.kindle_em && (
-                <span
-                  className={`badge-kindle${kindleDesatualizado(obra) ? ' badge-kindle-desatualizado' : ''}`}
-                  role="img"
-                  title={descreverKindle(obra)}
-                  aria-label={descreverKindle(obra)}
-                >
+                <span className="badge-kindle" role="img" title="Kindle" aria-label="Kindle">
                   <IconeKindle tamanho={16} />
                 </span>
               )}
+              <BadgeEpub obra={obra} />
             </>
           )}
         </div>
@@ -269,5 +265,18 @@ export function ObraCard({ obra, fontes, sitesAtivos, modoEdicao }: Props) {
         {modoEdicao && <BotaoAdicionarSource obra={obra} />}
       </div>
     </div>
+  );
+}
+
+/** Obra com EPUB guardado; destacado quando saiu capítulo depois do arquivo. */
+function BadgeEpub({ obra }: { obra: Obra }) {
+  const epubs = epubsDaObra(obra);
+  if (epubs.length === 0) return null;
+  const desatualizado = epubDesatualizado(obra);
+  const rotulo = `EPUB: ${epubs.map(descreverEpub).join('; ')}${desatualizado ? ` (new chapters, up to ${obra.ultimo_capitulo_lancado})` : ''}`;
+  return (
+    <span className={`badge-epub${desatualizado ? ' badge-epub-desatualizado' : ''}`} role="img" title={rotulo} aria-label={rotulo}>
+      <IconeEpub tamanho={16} />
+    </span>
   );
 }

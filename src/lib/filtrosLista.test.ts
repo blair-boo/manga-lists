@@ -30,7 +30,6 @@ function obraFake(parcial: Partial<Obra>): Obra {
     mangaupdates_url: null,
     mangadex_url: null,
     mangabaka_url: null,
-    pdf: false,
     favorito: false,
     nostalgic: false,
     criado_em: '2026-01-01T00:00:00Z',
@@ -77,6 +76,19 @@ describe('obrasFiltradasOrdenadas', () => {
       obrasFiltradasOrdenadas(obras, semFontes, { ...FILTROS_PADRAO, filtroKindle }, 'titulo').map((o) => o.id);
     expect(ids('incluir')).toEqual(['1']);
     expect(ids('excluir')).toEqual(['2']);
+  });
+
+  it('filtroEpub: separado do Kindle, vale a lista nova e a cópia antiga', () => {
+    const epub = { id: 'e', path: 'p', publisher: null, volume: null, primeiro: null, ultimo: null, gerado_em: null, tamanho: null };
+    const obras = [
+      obraFake({ id: '1', titulo: 'A', epubs: [epub] }),
+      obraFake({ id: '2', titulo: 'B', epub_path: 'p' }),
+      obraFake({ id: '3', titulo: 'C', epubs: [], kindle_em: '2026-01-01T00:00:00Z' }),
+    ];
+    const ids = (filtroEpub: 'incluir' | 'excluir') =>
+      obrasFiltradasOrdenadas(obras, semFontes, { ...FILTROS_PADRAO, filtroEpub }, 'titulo').map((o) => o.id);
+    expect(ids('incluir')).toEqual(['1', '2']);
+    expect(ids('excluir')).toEqual(['3']);
   });
 
   it('filtroNostalgic: incluir só mostra marcadas, excluir esconde as marcadas', () => {

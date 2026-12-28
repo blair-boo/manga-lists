@@ -46,7 +46,7 @@ import { BuscaObras } from '../components/BuscaObras';
 import { LinkExterno } from '../components/LinkExterno';
 import { LinkFonte } from '../components/LinkFonte';
 import { FavoritoBotao } from '../components/FavoritoBotao';
-import { SecaoKindle } from '../components/SecaoKindle';
+import { SecaoEpub } from '../components/SecaoEpub';
 import { NostalgicBotao } from '../components/NostalgicBotao';
 import { useToast } from '../components/Toast';
 import { useDialogos } from '../components/Dialogo';
@@ -245,7 +245,6 @@ type Draft = Pick<
   | 'capitulo_atual'
   | 'score'
   | 'classificacao'
-  | 'pdf'
   | 'novelupdates_url'
   | 'anilist_url'
   | 'myanimelist_url'
@@ -274,9 +273,8 @@ function toDraft(obra: Obra): Draft {
     score: obra.score,
     classificacao: obra.classificacao,
     // ?? normaliza registros locais antigos (cacheados antes destas colunas
-    // existirem): sem isso, draft.pdf viria undefined e o checkbox ficaria
+    // existirem): sem isso, viriam undefined e o input ficaria
     // não-controlado até a obra ser re-sincronizada.
-    pdf: obra.pdf ?? false,
     novelupdates_url: obra.novelupdates_url ?? null,
     anilist_url: obra.anilist_url ?? null,
     myanimelist_url: obra.myanimelist_url ?? null,
@@ -983,17 +981,22 @@ export function DetalheObraPage() {
             </select>
           </label>
 
-          {/* PDF (Bloco F): checkbox independente por obra (não espelhado), ao lado do Rating. */}
-          <div className="pdf-campo">
-            <span className="pdf-label">PDF</span>
+          {/* Kindle: independente por obra (não espelhado) e dos EPUBs guardados. Grava
+              direto, fora do rascunho: gerar um EPUB também marca. */}
+          <div className="kindle-campo">
+            <span className="kindle-label">Kindle</span>
             <label className="check-inline">
-              <input type="checkbox" checked={draft.pdf} onChange={(e) => setCampo('pdf', e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={!!obra.kindle_em}
+                onChange={(e) => void updateObra(obra.id, { kindle_em: e.target.checked ? new Date().toISOString() : null })}
+              />
               Yes
             </label>
           </div>
         </div>
 
-        <SecaoKindle key={obra.id} obra={obra} />
+        <SecaoEpub obra={obra} />
 
         <TagPicker
           label="Genres"
