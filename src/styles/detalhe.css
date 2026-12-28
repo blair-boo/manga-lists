@@ -233,6 +233,10 @@
   font-size: 12px;
 }
 
+.autoria-linha .campo-ano {
+  flex: 0 0 72px;
+}
+
 /* Save/Cancel das notes (Bloco E2), abaixo do textarea, alinhados à direita. */
 .observacoes-acoes {
   display: flex;

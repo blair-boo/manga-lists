@@ -24,6 +24,12 @@ export interface Obra {
   autor: string | null;
   /** Artistas da obra (desenho), separado de `autor` (roteiro). Texto livre, nomes separados por vírgula. */
   artistas: string | null;
+  /**
+   * Ano de lançamento e sinopse (migration 0034), por obra: não espelhados.
+   * Opcionais: obras gravadas antes da migration não têm os campos até o pull.
+   */
+  ano?: number | null;
+  sinopse?: string | null;
   capa_url: string | null;
   capitulo_atual: number | null;
   status_leitura: StatusLeitura | null;

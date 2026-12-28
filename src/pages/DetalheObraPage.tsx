@@ -231,6 +231,8 @@ type Draft = Pick<
   | 'titulos_alternativos'
   | 'autor'
   | 'artistas'
+  | 'ano'
+  | 'sinopse'
   | 'capa_url'
   | 'tipo'
   | 'status_leitura'
@@ -256,6 +258,8 @@ function toDraft(obra: Obra): Draft {
     titulos_alternativos: obra.titulos_alternativos,
     autor: obra.autor,
     artistas: obra.artistas,
+    ano: obra.ano ?? null,
+    sinopse: obra.sinopse ?? null,
     capa_url: obra.capa_url,
     tipo: obra.tipo,
     status_leitura: obra.status_leitura,
@@ -1016,7 +1020,25 @@ export function DetalheObraPage() {
               onChange={(e) => setCampo('artistas', e.target.value || null)}
             />
           </label>
+          <label className="campo-ano">
+            Year
+            <input
+              type="number"
+              className="campo-autoria"
+              value={draft.ano ?? ''}
+              onChange={(e) => setCampo('ano', e.target.value === '' ? null : Math.trunc(Number(e.target.value)))}
+            />
+          </label>
         </div>
+
+        <label>
+          Synopsis
+          <textarea
+            value={draft.sinopse ?? ''}
+            onChange={(e) => setCampo('sinopse', e.target.value || null)}
+            rows={4}
+          />
+        </label>
 
         <label>
           Notes
