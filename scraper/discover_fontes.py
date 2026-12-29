@@ -1,7 +1,7 @@
 """
 Estágio "fontes" do scraper: descobre novas fontes para obras. Para cada site
 suportado, busca pelo adaptador designado (quando o acesso é 'http'); os demais
-sites caem no padrão genérico `?s=`. Em seguida faz uma busca web (DuckDuckGo) para
+sites caem no padrão genérico `?s=`. Em seguida faz uma busca web (API do Tavily) para
 toda obra da biblioteca, ignorando domínios em `dominios_bloqueados`.
 
 Opções por env (vindas do botão em Settings > Sources):
@@ -11,6 +11,8 @@ Opções por env (vindas do botão em Settings > Sources):
   FONTES_ORIGEM        'comix' | vazio. 'comix' busca cada obra só nos sites das
                        scans que a página dela no comix lista (ver fontes_comix.py);
                        FONTES_WEB_DOMINIOS é ignorado nesse modo.
+  TAVILY_API_KEY       opcional. Sem ela a busca web usa o modo sem conta do
+                       Tavily ('keyless'), que tem limite de uso não publicado.
 
 Status de cada fonte decidido pelo score de título (rapidfuzz) com os limiares de
 `configuracoes_scraper` (chave 'match_titulo' -> 'buscar_novas_fontes').
@@ -23,7 +25,7 @@ import signal
 import sys
 import time
 import traceback
-from urllib.parse import parse_qs, quote, unquote, urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -125,20 +127,6 @@ def buscar_no_site(site: dict, obra: dict) -> Resultado | None:
     return (melhor_url, melhor_score, melhor_tipo) if melhor_url else None
 
 
-def _resolver_href_ddg(href: str) -> str:
-    """Extrai a URL real de um link de resultado do DuckDuckGo (redirect //duckduckgo.com/l/?uddg=)."""
-    if href.startswith("//"):
-        href = "https:" + href
-    p = urlparse(href)
-    if "duckduckgo.com" in (p.hostname or "") and p.path.startswith("/l/"):
-        alvo = parse_qs(p.query).get("uddg")
-        if alvo:
-            return unquote(alvo[0])
-    return href
-
-
-TAMANHO_LOTE_SITE_QUERY = 5
-
 MODO_WEB_SOMENTE = "somente"
 MODO_WEB_EXCLUIR = "excluir"
 
@@ -172,26 +160,42 @@ def dominio_em(host: str, dominios: set[str]) -> bool:
     return any(host == d or host.endswith("." + d) for d in dominios)
 
 
-def montar_queries_web(obra: dict, modo: str | None, dominios_sem_adapter: set[str]) -> list[str]:
+URL_BUSCA_WEB = "https://api.tavily.com/search"
+TIMEOUT_BUSCA_WEB = 30
+RESULTADOS_POR_BUSCA = 20
+# Respostas que não melhoram tentando a próxima obra: chave recusada (401) e
+# limite de uso ou de plano atingido (429, 432, 433).
+STATUS_SEM_COTA = (401, 429, 432, 433)
+
+
+def montar_busca_web(obra: dict, modo: str | None, dominios_sem_adapter: set[str]) -> dict:
     """
-    Queries DuckDuckGo da obra. Modo 'somente' restringe a `site:` dos domínios
-    aprovados sem scraper de biblioteca, em lotes pequenos; os demais modos usam
-    uma query geral ('novel' para novels, 'manga' para o resto).
+    Corpo da busca web da obra ('novel' para novels, 'manga' para o resto). Uma
+    busca por obra: os modos 'somente' e 'excluir' viram filtro de domínio.
     """
     termo = "novel" if familia_de_tipo(obra.get("tipo")) == "novel" else "manga"
-    base = f"{obra['titulo']} {termo} read online"
-    if modo != MODO_WEB_SOMENTE:
-        return [base]
-    dominios = sorted(dominios_sem_adapter)
-    return [
-        f"{obra['titulo']} (" + " OR ".join(f"site:{d}" for d in dominios[i : i + TAMANHO_LOTE_SITE_QUERY]) + ")"
-        for i in range(0, len(dominios), TAMANHO_LOTE_SITE_QUERY)
-    ]
+    busca = {"query": f"{obra['titulo']} {termo} read online", "max_results": RESULTADOS_POR_BUSCA}
+    if modo == MODO_WEB_SOMENTE:
+        busca["include_domains"] = sorted(dominios_sem_adapter)
+    elif modo == MODO_WEB_EXCLUIR and dominios_sem_adapter:
+        busca["exclude_domains"] = sorted(dominios_sem_adapter)
+    return busca
 
 
-# Falhas seguidas até desistir da busca web na run. O DuckDuckGo bloqueia os
-# runners do GitHub (403 ou timeout de conexão, ~55s por tentativa), e insistir
-# em toda obra estourava o limite de 5h30 do job sem achar nada.
+def pesquisar_web(busca: dict) -> list[tuple[str, str]]:
+    """Resultados da API como (url, título). Levanta RequestException na falha."""
+    chave = (os.environ.get("TAVILY_API_KEY") or "").strip()
+    cabecalho = {"Authorization": f"Bearer {chave}"} if chave else {"X-Tavily-Access-Mode": "keyless"}
+    resp = requests.post(URL_BUSCA_WEB, json=busca, headers=cabecalho, timeout=TIMEOUT_BUSCA_WEB)
+    if not resp.ok:
+        # O corpo explica o motivo (ex.: limite do modo sem conta).
+        print(f"    busca web respondeu {resp.status_code}: {resp.text[:300]}", file=sys.stderr)
+    resp.raise_for_status()
+    return [(r.get("url") or "", r.get("title") or "") for r in resp.json().get("results") or []]
+
+
+# Falhas seguidas até desistir da busca web na run: insistir com o serviço fora
+# do ar (como acontecia com o DuckDuckGo) estourava o limite de 5h30 do job.
 LIMITE_FALHAS_WEB = 5
 
 
@@ -206,6 +210,13 @@ class DisjuntorWeb:
     def registrar(self, sucesso: bool) -> None:
         self.falhas_seguidas = 0 if sucesso else self.falhas_seguidas + 1
 
+    def desligar(self) -> None:
+        self.falhas_seguidas = LIMITE_FALHAS_WEB
+
+
+# Um por processo: vale tanto pra busca geral quanto pra do comix (fontes_comix.py).
+DISJUNTOR_DA_RUN = DisjuntorWeb()
+
 
 def buscar_fallback_web(
     obra: dict,
@@ -216,7 +227,7 @@ def buscar_fallback_web(
     disjuntor: DisjuntorWeb | None = None,
 ) -> Resultado | None:
     """
-    Busca web (DuckDuckGo HTML). Ignora blacklist, domínios não-agregadores e URLs
+    Busca web (Tavily). Ignora blacklist, domínios não-agregadores e URLs
     que a biblioteca já tem. modo 'somente': só domínios aprovados sem scraper;
     modo 'excluir': descarta esses domínios; None: busca geral.
     """
@@ -227,43 +238,43 @@ def buscar_fallback_web(
     melhor_url = None
     melhor_score = 0.0
     melhor_tipo = None
-    disjuntor = disjuntor or DisjuntorWeb()
-    for query in montar_queries_web(obra, modo, dominios_sem_adapter):
-        if disjuntor.aberto:
-            break
-        try:
-            resp = http_get(f"https://html.duckduckgo.com/html/?q={quote(query)}")
-            resp.raise_for_status()
-        except requests.RequestException as exc:
-            print(f"    busca web falhou: {exc}", file=sys.stderr)
+    disjuntor = disjuntor or DISJUNTOR_DA_RUN
+    if disjuntor.aberto:
+        return None
+    try:
+        resultados = pesquisar_web(montar_busca_web(obra, modo, dominios_sem_adapter))
+    except (requests.RequestException, ValueError) as exc:
+        print(f"    busca web falhou: {exc}", file=sys.stderr)
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status in STATUS_SEM_COTA:
+            disjuntor.desligar()
+        else:
             disjuntor.registrar(False)
-            if disjuntor.aberto:
-                print("Busca web desligada nesta run: falhas demais seguidas.", file=sys.stderr)
-            continue
-        disjuntor.registrar(True)
+        if disjuntor.aberto:
+            print("Busca web desligada nesta run.", file=sys.stderr)
+        return None
+    disjuntor.registrar(True)
 
-        soup = BeautifulSoup(resp.text, "lxml")
-        for a in soup.select("a.result__a"):
-            href = _resolver_href_ddg(a.get("href") or "")
-            host = dominio_de_url(href)
-            if not href or dominio_em(host, dominios_bloqueados):
-                continue
-            if urls_existentes and href in urls_existentes:
-                continue
-            if modo == MODO_WEB_SOMENTE and not dominio_em(host, dominios_sem_adapter):
-                continue
-            if modo == MODO_WEB_EXCLUIR and dominio_em(host, dominios_sem_adapter):
-                continue
-            if not any(p in href.lower() for p in PALAVRAS_CHAVE_AGREGADOR):
-                continue
-            tipo_candidato = por_url(href)
-            if familia_obra is not None and tipo_candidato is not None and tipo_candidato != familia_obra:
-                continue
-            score = melhor_match(a.get_text(strip=True), obra)
-            if score > melhor_score:
-                melhor_score = score
-                melhor_url = href
-                melhor_tipo = tipo_candidato
+    for href, titulo in resultados:
+        host = dominio_de_url(href)
+        if not href or dominio_em(host, dominios_bloqueados):
+            continue
+        if urls_existentes and href in urls_existentes:
+            continue
+        if modo == MODO_WEB_SOMENTE and not dominio_em(host, dominios_sem_adapter):
+            continue
+        if modo == MODO_WEB_EXCLUIR and dominio_em(host, dominios_sem_adapter):
+            continue
+        if not any(p in href.lower() for p in PALAVRAS_CHAVE_AGREGADOR):
+            continue
+        tipo_candidato = por_url(href)
+        if familia_obra is not None and tipo_candidato is not None and tipo_candidato != familia_obra:
+            continue
+        score = melhor_match(titulo, obra)
+        if score > melhor_score:
+            melhor_score = score
+            melhor_url = href
+            melhor_tipo = tipo_candidato
     return (melhor_url, melhor_score, melhor_tipo) if melhor_url else None
 
 
@@ -313,7 +324,7 @@ def executar(
         if f.get("url"):
             urls_por_obra.setdefault(f["obra_id"], set()).add(f["url"])
 
-    disjuntor = disjuntor or DisjuntorWeb()
+    disjuntor = disjuntor or DISJUNTOR_DA_RUN
     novas_fontes: list[dict] = []
     total_inseridas = 0
 
@@ -343,6 +354,9 @@ def executar(
             }
         )
         return True
+
+    # Menos fontes primeiro: a busca web tem cota, e ela deve ir pra quem mais precisa.
+    obras.sort(key=lambda o: len(sites_por_obra.get(o["id"], ())))
 
     for obra in obras:
         ja_tem = sites_por_obra.get(obra["id"], set())
@@ -404,11 +418,11 @@ def main():
                 resumo=resumo,
             )
             return
-        disjuntor = DisjuntorWeb()
+        disjuntor = DISJUNTOR_DA_RUN
         quantidade = executar(supabase, tipos, modo_web, disjuntor)
         mensagem = f"{quantidade} new source(s) found"
         if disjuntor.aberto:
-            mensagem += ". Web search was skipped: DuckDuckGo is not responding to the server."
+            mensagem += ". Web search stopped early: the search service failed or its usage limit was reached."
         finalizar_run(
             supabase,
             run_id,

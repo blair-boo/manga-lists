@@ -92,7 +92,9 @@ Se o nome do repositório for diferente de `manga-lists`, ajuste a constante
    `obras.ultimo_capitulo_lancado`.
 2. Procura fontes novas (nos sites de `sites_suportados` e, se não achar, via
    busca web) e insere como `pendente` — aparecem na tela "Fontes pendentes"
-   do app pra você aprovar ou rejeitar.
+   do app pra você aprovar ou rejeitar. A busca web usa a API do Tavily, sem
+   conta por padrão. Se o limite desse modo for pouco, crie uma chave grátis no
+   site do Tavily e salve como secret `TAVILY_API_KEY`.
 
 Também dá pra disparar manualmente em **Actions → Scraper de capítulos → Run workflow**.
 
