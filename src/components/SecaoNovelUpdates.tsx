@@ -29,7 +29,8 @@ interface PendenteComObra {
  * marca como reprovado (o scraper não reinsere a mesma URL — E5).
  */
 export function SecaoNovelUpdates() {
-  const { run, rodando, travada, carregando, erro, recarregar } = useScraperRun('novelupdates');
+  const { run, rodando, travada, carregando, erro, recarregar, iniciando, naoIniciou, marcarDisparo } =
+    useScraperRun('novelupdates');
 
   const [pendentes, setPendentes] = useState<PendenteComObra[]>([]);
   const [carregandoFila, setCarregandoFila] = useState(true);
@@ -70,12 +71,13 @@ export function SecaoNovelUpdates() {
         } else {
           if (travada && run) await pararScraperManualmente('novelupdates', run.id).catch(() => {});
           await controlarScraper('novelupdates', 'start');
+          marcarDisparo();
         }
         await recarregar();
       } catch (err) {
         throw new Error(mensagemErroAcao(err));
       }
-    }, [rodando, travada, run, recarregar])
+    }, [rodando, travada, run, recarregar, marcarDisparo])
   );
 
   async function handleAprovar(p: PendenteComObra) {
@@ -130,13 +132,20 @@ export function SecaoNovelUpdates() {
       </p>
 
       <div className="scraper-controles">
-        <button type="button" onClick={handleAcao} disabled={acionando}>
-          {acionando ? 'Please wait…' : rodando ? 'Stop' : 'Find on Novel Updates'}
+        <button type="button" onClick={handleAcao} disabled={acionando || iniciando}>
+          {acionando ? 'Please wait…' : iniciando ? 'Starting…' : rodando ? 'Stop' : 'Find on Novel Updates'}
         </button>
       </div>
       {erroAcao && <p className="execucao-status execucao-erro">{erroAcao}</p>}
 
-      <StatusExecucaoScraper run={run} carregando={carregando} erro={erro} />
+      <StatusExecucaoScraper
+        run={run}
+        carregando={carregando}
+        erro={erro}
+        iniciando={iniciando}
+        naoIniciou={naoIniciou}
+        travada={travada}
+      />
 
       <h4 className="atualizacao-subtitulo">Approvals ({pendentes.length} pending)</h4>
       {erroFila && <p className="execucao-status execucao-erro">{erroFila}</p>}

@@ -52,4 +52,7 @@ jobs:
           FONTES_TIPOS: ${{ inputs.tipos }}
           FONTES_WEB_DOMINIOS: ${{ inputs.web_dominios }}
           FONTES_ORIGEM: ${{ inputs.origem }}
-        run: python discover_fontes.py
+        # `exec`: no cancelamento ou no estouro do timeout-minutes o sinal chega
+        # direto no Python, que grava o status final. Sem isso quem recebe é o
+        # shell, e a run fica 'rodando' pra sempre no banco.
+        run: exec python discover_fontes.py
