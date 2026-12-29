@@ -37,6 +37,7 @@ import { apagarEpubs } from '../lib/epubStorage';
 import { epubsDaObra } from '../lib/epubsObra';
 import { fonteNoDominio } from '../lib/dominiosForaDoAr';
 import { useLongPress } from '../hooks/useLongPress';
+import { CampoRecolhivel } from '../components/CampoRecolhivel';
 import { TagPicker } from '../components/TagPicker';
 import { CapaUploader } from '../components/CapaUploader';
 import { StatusScraper } from '../components/StatusScraper';
@@ -1013,7 +1014,8 @@ export function DetalheObraPage() {
         />
 
         {/* Author + Artists (Handout comix, Bloco B1): rótulo em tamanho normal,
-            valor em 12px — são campos de consulta, não de leitura frequente. */}
+            valor em 12px — são campos de consulta, não de leitura frequente.
+            Series e Year ficam na linha de baixo pra ninguém espremer no celular. */}
         <div className="autoria-linha">
           <label>
             Author
@@ -1033,6 +1035,8 @@ export function DetalheObraPage() {
               onChange={(e) => setCampo('artistas', e.target.value || null)}
             />
           </label>
+        </div>
+        <div className="autoria-linha">
           {(familiaDeTipo(draft.tipo) !== 'manga' || draft.serie) && (
             <label>
               Series
@@ -1055,23 +1059,23 @@ export function DetalheObraPage() {
           </label>
         </div>
 
-        <label>
-          Synopsis
+        <CampoRecolhivel key={`sinopse-${obra.id}`} rotulo="Synopsis" preenchido={!!draft.sinopse}>
           <textarea
+            aria-label="Synopsis"
             value={draft.sinopse ?? ''}
             onChange={(e) => setCampo('sinopse', e.target.value || null)}
             rows={4}
           />
-        </label>
+        </CampoRecolhivel>
 
-        <label>
-          Notes
+        <CampoRecolhivel key={`notas-${obra.id}`} rotulo="Notes" preenchido={!!observacoesDraft}>
           <textarea
+            aria-label="Notes"
             value={observacoesDraft ?? ''}
             onChange={(e) => setObservacoesDraft(e.target.value || null)}
             rows={4}
           />
-        </label>
+        </CampoRecolhivel>
         {observacoesDirty && (
           <div className="observacoes-acoes">
             <button

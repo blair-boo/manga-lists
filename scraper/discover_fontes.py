@@ -189,12 +189,31 @@ def montar_queries_web(obra: dict, modo: str | None, dominios_sem_adapter: set[s
     ]
 
 
+# Falhas seguidas até desistir da busca web na run. O DuckDuckGo bloqueia os
+# runners do GitHub (403 ou timeout de conexão, ~55s por tentativa), e insistir
+# em toda obra estourava o limite de 5h30 do job sem achar nada.
+LIMITE_FALHAS_WEB = 5
+
+
+class DisjuntorWeb:
+    def __init__(self) -> None:
+        self.falhas_seguidas = 0
+
+    @property
+    def aberto(self) -> bool:
+        return self.falhas_seguidas >= LIMITE_FALHAS_WEB
+
+    def registrar(self, sucesso: bool) -> None:
+        self.falhas_seguidas = 0 if sucesso else self.falhas_seguidas + 1
+
+
 def buscar_fallback_web(
     obra: dict,
     dominios_bloqueados: set[str],
     modo: str | None = None,
     dominios_sem_adapter: frozenset[str] | set[str] = frozenset(),
     urls_existentes: set[str] | None = None,
+    disjuntor: DisjuntorWeb | None = None,
 ) -> Resultado | None:
     """
     Busca web (DuckDuckGo HTML). Ignora blacklist, domínios não-agregadores e URLs
@@ -208,13 +227,20 @@ def buscar_fallback_web(
     melhor_url = None
     melhor_score = 0.0
     melhor_tipo = None
+    disjuntor = disjuntor or DisjuntorWeb()
     for query in montar_queries_web(obra, modo, dominios_sem_adapter):
+        if disjuntor.aberto:
+            break
         try:
             resp = http_get(f"https://html.duckduckgo.com/html/?q={quote(query)}")
             resp.raise_for_status()
         except requests.RequestException as exc:
             print(f"    busca web falhou: {exc}", file=sys.stderr)
+            disjuntor.registrar(False)
+            if disjuntor.aberto:
+                print("Busca web desligada nesta run: falhas demais seguidas.", file=sys.stderr)
             continue
+        disjuntor.registrar(True)
 
         soup = BeautifulSoup(resp.text, "lxml")
         for a in soup.select("a.result__a"):
@@ -244,7 +270,12 @@ def buscar_fallback_web(
 TAMANHO_LOTE_INSERT = 25
 
 
-def executar(supabase, tipos: set[str] | None = None, modo_web: str | None = None) -> int:
+def executar(
+    supabase,
+    tipos: set[str] | None = None,
+    modo_web: str | None = None,
+    disjuntor: DisjuntorWeb | None = None,
+) -> int:
     """
     Retorna o número de novas fontes descobertas. `tipos`: famílias a buscar
     (None = biblioteca inteira). `modo_web`: ver `buscar_fallback_web`.
@@ -282,6 +313,7 @@ def executar(supabase, tipos: set[str] | None = None, modo_web: str | None = Non
         if f.get("url"):
             urls_por_obra.setdefault(f["obra_id"], set()).add(f["url"])
 
+    disjuntor = disjuntor or DisjuntorWeb()
     novas_fontes: list[dict] = []
     total_inseridas = 0
 
@@ -327,8 +359,12 @@ def executar(supabase, tipos: set[str] | None = None, modo_web: str | None = Non
 
         # Busca web para toda obra (não só as sem fonte). O nome exibido é o
         # domínio (ex.: 'coolscans.net'), não o link inteiro (handout consolidado A6).
-        time.sleep(DELAY_ENTRE_REQUESTS)
-        resultado = buscar_fallback_web(obra, dominios_bloqueados, modo_web, dominios_sem_adapter, urls_obra)
+        resultado = None
+        if not disjuntor.aberto:
+            time.sleep(DELAY_ENTRE_REQUESTS)
+            resultado = buscar_fallback_web(
+                obra, dominios_bloqueados, modo_web, dominios_sem_adapter, urls_obra, disjuntor
+            )
         if resultado:
             nome_dominio = dominio_de_url(resultado[0]) or None
             if nome_dominio not in ja_tem and registrar(
@@ -343,8 +379,9 @@ def executar(supabase, tipos: set[str] | None = None, modo_web: str | None = Non
 
 
 def _ao_receber_sigterm(signum, _frame):
-    # O cancelamento do GitHub Actions manda SIGTERM: vira SystemExit pra o
-    # `except BaseException` de main() ainda gravar o status final da run.
+    # O cancelamento do GitHub Actions manda SIGINT (vira KeyboardInterrupt) e
+    # depois SIGTERM: este vira SystemExit. Nos dois casos o `except
+    # BaseException` de main() ainda grava o status final da run.
     raise SystemExit(f"interrompido (sinal {signum})")
 
 
@@ -363,16 +400,20 @@ def main():
                 supabase,
                 run_id,
                 "concluido",
-                f"{resumo['fontes_novas']} nova(s) fonte(s) encontrada(s) pelas scans do comix",
+                f"{resumo['fontes_novas']} new source(s) found through the comix scan groups",
                 resumo=resumo,
             )
             return
-        quantidade = executar(supabase, tipos, modo_web)
+        disjuntor = DisjuntorWeb()
+        quantidade = executar(supabase, tipos, modo_web, disjuntor)
+        mensagem = f"{quantidade} new source(s) found"
+        if disjuntor.aberto:
+            mensagem += ". Web search was skipped: DuckDuckGo is not responding to the server."
         finalizar_run(
             supabase,
             run_id,
-            "concluido",
-            f"{quantidade} nova(s) fonte(s) encontrada(s)",
+            "alerta" if disjuntor.aberto else "concluido",
+            mensagem,
             resumo={"fontes_novas": quantidade},
         )
     except BaseException as exc:  # noqa: BLE001 - inclui SystemExit/KeyboardInterrupt: a run nunca fica 'rodando'

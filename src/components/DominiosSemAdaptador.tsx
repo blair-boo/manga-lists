@@ -49,8 +49,17 @@ export function DominiosSemAdaptador() {
   const [sites, setSites] = useState<SiteSuportado[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
-  const { run: designarRun, carregando: designarCarregando, erro: designarErro, recarregar: designarRecarregar } =
-    useScraperRun('designar');
+  const {
+    run: designarRun,
+    rodando,
+    travada,
+    carregando: designarCarregando,
+    erro: designarErro,
+    recarregar: designarRecarregar,
+    iniciando,
+    naoIniciou,
+    marcarDisparo,
+  } = useScraperRun('designar');
 
   const recarregar = useCallback(async () => {
     setCarregando(true);
@@ -66,15 +75,17 @@ export function DominiosSemAdaptador() {
     setCarregando(false);
   }, []);
 
+  // Relê a lista quando uma run termina: os domínios designados saem dela.
   useEffect(() => {
-    void recarregar();
-  }, [recarregar]);
+    if (!rodando) void recarregar();
+  }, [rodando, recarregar]);
 
   const { executar: detectar, executando: acionando, erro: erroAcao } = useAsyncAction(
     useCallback(async () => {
       await controlarScraper('designar', 'start');
+      marcarDisparo();
       await designarRecarregar();
-    }, [designarRecarregar])
+    }, [designarRecarregar, marcarDisparo])
   );
 
   return (
@@ -91,8 +102,8 @@ export function DominiosSemAdaptador() {
       {aberta && (
         <div className="fila-aprovacoes-corpo">
           <div className="scraper-controles">
-            <button type="button" onClick={detectar} disabled={acionando}>
-              {acionando ? 'Please wait…' : 'Detect adapters'}
+            <button type="button" onClick={detectar} disabled={acionando || iniciando || rodando}>
+              {acionando ? 'Please wait…' : iniciando || rodando ? 'In progress…' : 'Detect adapters'}
             </button>
             <button type="button" className="botao-secundario" onClick={() => void recarregar()} disabled={carregando}>
               Refresh
@@ -100,7 +111,14 @@ export function DominiosSemAdaptador() {
           </div>
           {erroAcao && <p className="execucao-status execucao-erro">{erroAcao}</p>}
 
-          <StatusExecucaoScraper run={designarRun} carregando={designarCarregando} erro={designarErro} />
+          <StatusExecucaoScraper
+            run={designarRun}
+            carregando={designarCarregando}
+            erro={designarErro}
+            iniciando={iniciando}
+            naoIniciou={naoIniciou}
+            travada={travada}
+          />
 
           {carregando ? (
             <p className="execucao-status">Loading…</p>

@@ -237,6 +237,16 @@
   flex: 0 0 72px;
 }
 
+.campo-recolhivel summary {
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.campo-recolhivel textarea {
+  width: 100%;
+  margin-top: 6px;
+}
+
 /* Save/Cancel das notes (Bloco E2), abaixo do textarea, alinhados à direita. */
 .observacoes-acoes {
   display: flex;

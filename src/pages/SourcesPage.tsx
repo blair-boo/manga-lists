@@ -41,7 +41,8 @@ function SecaoSearchSources({ sitesSuportados }: { sitesSuportados: string[] }) 
   const [buscarNovels, setBuscarNovels] = useState(false);
   const [modoWeb, setModoWeb] = useState<ModoWeb>('');
   const [viaComix, setViaComix] = useState(false);
-  const { run, rodando, travada, carregando, erro, recarregar } = useScraperRun('fontes');
+  const { run, rodando, travada, carregando, erro, recarregar, iniciando, naoIniciou, marcarDisparo } =
+    useScraperRun('fontes');
 
   // Só inicia/para manualmente por este botão (o workflow no GitHub não tem
   // agendamento — dispara só via 'workflow_dispatch'). Se a última run ficou
@@ -61,12 +62,13 @@ function SecaoSearchSources({ sitesSuportados }: { sitesSuportados: string[] }) 
             web_dominios: viaComix ? '' : modoWeb,
             origem: viaComix ? 'comix' : '',
           });
+          marcarDisparo();
         }
         await recarregar();
       } catch (err) {
         throw new Error(mensagemErroAcao(err));
       }
-    }, [rodando, travada, run, recarregar, buscarMangas, buscarNovels, modoWeb, viaComix])
+    }, [rodando, travada, run, recarregar, marcarDisparo, buscarMangas, buscarNovels, modoWeb, viaComix])
   );
 
   return (
@@ -77,7 +79,7 @@ function SecaoSearchSources({ sitesSuportados }: { sitesSuportados: string[] }) 
         title-match settings and land in the approvals queue below.
       </p>
 
-      <fieldset className="scraper-opcoes" disabled={rodando || acionando}>
+      <fieldset className="scraper-opcoes" disabled={rodando || iniciando || acionando}>
         <legend>Works to search (none selected = all)</legend>
         <label>
           <input type="checkbox" checked={buscarMangas} onChange={(e) => setBuscarMangas(e.target.checked)} /> Mangas
@@ -88,7 +90,7 @@ function SecaoSearchSources({ sitesSuportados }: { sitesSuportados: string[] }) 
         </label>
       </fieldset>
 
-      <fieldset className="scraper-opcoes" disabled={rodando || acionando}>
+      <fieldset className="scraper-opcoes" disabled={rodando || iniciando || acionando}>
         <legend>Where to search</legend>
         <label>
           <input type="checkbox" checked={viaComix} onChange={(e) => setViaComix(e.target.checked)} /> Only the sites
@@ -97,7 +99,7 @@ function SecaoSearchSources({ sitesSuportados }: { sitesSuportados: string[] }) 
         </label>
       </fieldset>
 
-      <fieldset className="scraper-opcoes" disabled={rodando || acionando || viaComix}>
+      <fieldset className="scraper-opcoes" disabled={rodando || iniciando || acionando || viaComix}>
         <legend>Web search domains (none selected = any domain)</legend>
         <label>
           <input
@@ -118,14 +120,21 @@ function SecaoSearchSources({ sitesSuportados }: { sitesSuportados: string[] }) 
       </fieldset>
 
       <div className="scraper-controles">
-        <button type="button" onClick={handleAcao} disabled={acionando}>
-          {acionando ? 'Please wait…' : rodando ? 'Stop search' : 'Find new sources'}
+        <button type="button" onClick={handleAcao} disabled={acionando || iniciando}>
+          {acionando ? 'Please wait…' : iniciando ? 'Starting…' : rodando ? 'Stop search' : 'Find new sources'}
         </button>
       </div>
       {erroAcao && <p className="execucao-status execucao-erro">{erroAcao}</p>}
       <AvisosBuscaFontes run={run} travada={travada} />
 
-      <StatusExecucaoScraper run={run} carregando={carregando} erro={erro} />
+      <StatusExecucaoScraper
+        run={run}
+        carregando={carregando}
+        erro={erro}
+        iniciando={iniciando}
+        naoIniciou={naoIniciou}
+        travada={travada}
+      />
 
       <FilaAprovacoes titulo="New sources" escopo="novas" sitesSuportados={sitesSuportados} comBlacklist />
       <GruposScanComix sitesSuportados={sitesSuportados} />
