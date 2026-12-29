@@ -46,6 +46,8 @@ _ESPERA_429 = 30.0
 # 178 páginas de novels em dez/2026; o teto só existe contra paginação sem fim.
 _MAX_PAGINAS_CATALOGO = 400
 _MAX_PAGINAS_CAPITULOS = 100
+# Pausas antes de repetir uma página do catálogo que falhou.
+_ESPERAS_CATALOGO = (5.0, 30.0, 60.0)
 
 # Título que só repete o número não acrescenta nada na aba Reader.
 _TITULO_GENERICO_RE = re.compile(r"^\s*(?:chapter|ch\.?)\s*\d+(?:\.\d+)?\s*$", re.IGNORECASE)
@@ -210,8 +212,17 @@ class NoveldexAdapter(SourceAdapter):
         catalogo: list[tuple[str, str]] = []
         for pagina in range(1, _MAX_PAGINAS_CATALOGO + 1):
             params = urlencode({"type": "novel", "limit": 50, "sort": "alphabetical", "page": pagina})
-            dados = _json(_pedir(f"{_API}/series?{params}"))
+            raw = _pedir(f"{_API}/series?{params}")
+            for espera in _ESPERAS_CATALOGO:
+                if _json(raw) is not None:
+                    break
+                time.sleep(espera)
+                raw = _pedir(f"{_API}/series?{params}")
+            dados = _json(raw)
             if dados is None:
+                # Fica no log: catálogo pela metade parece sucesso em todo o resto.
+                motivo = raw.diagnostico or "resposta não é JSON"
+                print(f"  noveldex: catálogo incompleto, parou na página {pagina} ({motivo})")
                 break
             catalogo.extend(self._obras(dados.get("data") or []))
             if not (dados.get("pagination") or {}).get("has_more"):
