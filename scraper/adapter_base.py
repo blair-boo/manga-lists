@@ -44,6 +44,10 @@ class RawContent:
 def _parece_cloudflare(resp) -> bool:
     if resp.status_code in (403, 503):
         return True
+    # Resposta JSON não é página de desafio: a sinopse de uma obra pode conter
+    # "just a moment" (aconteceu no catálogo do NovelDex).
+    if "json" in (getattr(resp, "headers", None) or {}).get("content-type", "").lower():
+        return False
     trecho = (resp.text or "")[:2000].lower()
     return "just a moment" in trecho or "attention required" in trecho or "cf-chl" in trecho
 
