@@ -52,6 +52,8 @@ jobs:
           FONTES_TIPOS: ${{ inputs.tipos }}
           FONTES_WEB_DOMINIOS: ${{ inputs.web_dominios }}
           FONTES_ORIGEM: ${{ inputs.origem }}
+          # Opcional: sem o secret, a busca web usa o modo sem conta do Tavily.
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
         # `exec`: no cancelamento ou no estouro do timeout-minutes o sinal chega
         # direto no Python, que grava o status final. Sem isso quem recebe é o
         # shell, e a run fica 'rodando' pra sempre no banco.
