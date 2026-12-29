@@ -60,6 +60,16 @@
     "busca": false
   },
   {
+    "id": "noveldex",
+    "nome": "NovelDex (public catalogue API)",
+    "reconhecimento": "Host noveldex.io",
+    "dependencias_externas": [],
+    "ultimo_capitulo": true,
+    "lista_reader": true,
+    "catalogo": true,
+    "busca": true
+  },
+  {
     "id": "magustoon",
     "nome": "Magus Toon (Astro, /series/<slug>/chapter-<N>)",
     "reconhecimento": "Host magustoon, or /_vcomics/ Astro bundle in the HTML",

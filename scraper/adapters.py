@@ -440,6 +440,8 @@ from adapters_oficiais import (  # noqa: E402
     WebtoonsAdapter,
 )
 
+from adapters_noveldex import NoveldexAdapter  # noqa: E402
+
 REGISTRY = AdapterRegistry(
     [
         # Plataformas oficiais e sites com capítulo pago (adapters_oficiais.py):
@@ -451,6 +453,7 @@ REGISTRY = AdapterRegistry(
         TappytoonAdapter(),
         LuacomicAdapter(),
         AnubisAdapter(),
+        NoveldexAdapter(),
         # Magustoon vem antes do CmsGenerico de propósito: os dois reconhecem o
         # domínio pela API compartilhada (api/posts), mas só o MagustoonAdapter
         # lê o frontend Astro. Sem essa ordem, o CmsGenerico venceria a detecção
