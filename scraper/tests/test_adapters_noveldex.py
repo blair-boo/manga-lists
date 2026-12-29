@@ -131,3 +131,16 @@ def test_busca_inclui_titulos_alternativos(monkeypatch):
     assert adapter.buscar("https://noveldex.io", "A title") == [("A", url), ("가", url), ("Other A", url)]
     assert adapter.url_da_fonte("https://noveldex.io", url) == url
     assert adapter.buscar("https://noveldex.io", "x") == []
+
+
+def test_catalogo_repete_a_pagina_que_falhou(monkeypatch):
+    ok = json.dumps({"data": [{"slug": "a", "title": "A"}], "pagination": {"has_more": False}})
+    respostas = [RawContent("erro", URL, diagnostico="HTTP 500"), RawContent("ok", URL, text=ok)]
+    monkeypatch.setitem(nd.FETCHERS, "http", lambda url: respostas.pop(0))
+    assert len(nd.NoveldexAdapter().listar_catalogo("https://noveldex.io")) == 1
+
+
+def test_catalogo_incompleto_vai_pro_log(monkeypatch, capsys):
+    api(monkeypatch, [("page=1", {"data": [{"slug": "a", "title": "A"}], "pagination": {"has_more": True}})])
+    assert len(nd.NoveldexAdapter().listar_catalogo("https://noveldex.io")) == 1
+    assert "parou na página 2 (HTTP 404)" in capsys.readouterr().out
