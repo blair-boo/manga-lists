@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+import adapter_base
 import adapters_noveldex as nd
 import catalogo_obras
 from adapter_base import STATUS_INVALIDA, STATUS_OK, STATUS_VAZIA, RawContent
@@ -144,3 +145,15 @@ def test_catalogo_incompleto_vai_pro_log(monkeypatch, capsys):
     api(monkeypatch, [("page=1", {"data": [{"slug": "a", "title": "A"}], "pagination": {"has_more": True}})])
     assert len(nd.NoveldexAdapter().listar_catalogo("https://noveldex.io")) == 1
     assert "parou na página 2 (HTTP 404)" in capsys.readouterr().out
+
+
+def test_json_com_frase_de_desafio_na_sinopse_nao_e_bloqueio():
+    class Resposta:
+        status_code = 200
+        text = '{"description": "Just a moment, my lady"}'
+
+        def __init__(self, tipo):
+            self.headers = {"content-type": tipo}
+
+    assert not adapter_base._parece_cloudflare(Resposta("application/json; charset=utf-8"))
+    assert adapter_base._parece_cloudflare(Resposta("text/html"))
